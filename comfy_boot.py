@@ -37,8 +37,12 @@ def main() -> None:
     destination.mkdir(parents=True, exist_ok=True)
     for module in source.glob('*.py'):
         shutil.copy2(module, destination / module.name)
-    sys.path.insert(0, str(app_dir))
+    # ComfyUI's own root must come first on the import path. studio/ ships a
+    # top-level server.py that would otherwise shadow ComfyUI's server module
+    # and keep ComfyUI from starting. studio/ stays on the path one slot later,
+    # so `lib.accelerator_setup` still resolves (ComfyUI has no top-level lib).
     sys.path.insert(0, str(app_dir.parent / "studio"))
+    sys.path.insert(0, str(app_dir))
     sys.argv[0] = str(app_dir / "main.py")
     # Sage and Spectrum default on. Download them before ComfyUI scans custom nodes
     # and before the Sage flag is decided. A failed download still starts ComfyUI.
