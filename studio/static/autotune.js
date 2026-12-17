@@ -223,12 +223,6 @@
     agentButton = el("button", { type: "button", text: "Agent Access", onclick: openAgentAccess });
     paintButtons();
     document.body.append(backdrop, el("div", { class: "h3x-fab" }, [autoTuneButton, agentButton]));
-
-    // The shared dictionary announces language changes; repaint what we own.
-    document.addEventListener("h3-lang", () => {
-      paintButtons();
-      if (state.open) state.open();
-    });
   }
 
   window.H3AutoTune = { open: openAutoTune, agentAccess: openAgentAccess, applyToScene };

@@ -485,19 +485,6 @@
     $("ed-aspect").addEventListener("change", () => patchProject({ aspect: $("ed-aspect").value }));
     $("ed-quality").addEventListener("change", () => patchProject({ quality: Number($("ed-quality").value) }));
 
-    const lang = $("ed-lang");
-    if (typeof window.h3Lang === "function") lang.value = window.h3Lang();
-    lang.addEventListener("change", () => {
-      if (typeof window.setH3Lang === "function") window.setH3Lang(lang.value);
-    });
-    document.addEventListener("h3-lang", (event) => {
-      const next = event && event.detail && event.detail.lang;
-      if (next) lang.value = next;
-      renderTimeline();
-      renderProjects();
-      paintPreviewHint(selectedClip());
-    });
-
     paintPreviewHint(null);
     renderTimeline();
     Promise.all([refreshProjects(), refreshMedia()])

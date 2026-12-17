@@ -11,4 +11,4 @@ Settings → **Appearance** offers Orange, Blue and Graphite. The choice is save
 
 Colors are on the left; styles are on the right. Modern, Old School and Studio change typography, corners and controls independently of the color palette. The style choice is also saved in this browser. These are initial presets that can be expanded later.
 
-The top-bar **Guide** explains Scene audio, character cards/LoRAs, AI Director, New video vs Continue, lyric timing and final assembly in English and Turkish.
+The top-bar **Guide** explains Scene audio, character cards/LoRAs, AI Director, New video vs Continue, lyric timing and final assembly in English.

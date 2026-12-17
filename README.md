@@ -71,7 +71,7 @@ See [AI Director](docs/ai-director.md), [optional models](docs/optional-models.m
   <img src="github-preview.png" alt="MiniMax H3 Studio" width="640" />
 </p>
 
-Pinokio 1-click launcher: [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) in ComfyUI, plus **H3 Studio** (Director, Plan, cinema studio, TR/EN). NVIDIA GPU.
+Pinokio 1-click launcher: [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) in ComfyUI, plus **H3 Studio** (Director, Plan, cinema studio, English UI). NVIDIA GPU.
 
 H3 is an omni-modal generative system: it takes text, images, video and audio as context and generates **video with native stereo audio** — 4–15 seconds, 24 FPS, 32 kHz stereo, in a wide range of aspect ratios (21:9 through 9:16). It handles 11 languages of spoken dialogue.
 
@@ -127,7 +127,7 @@ The local `torch.js` also exists because the **stock** `system/examples/torch.js
 
 ## H3 Studio (custom UI)
 
-Start opens **ComfyUI** (backend) and **H3 Studio** (simple front end). Top bar **TR | EN** switches the Studio UI and Director chat language (`h3Prompt` / SCENE stays English). Pinokio menu:
+Start opens **ComfyUI** (backend) and **H3 Studio** (simple front end). The Studio interface and the Director chat are in English (US) only. Pinokio menu:
 
 | Menu | Opens |
 |---|---|

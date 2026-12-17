@@ -133,7 +133,7 @@ test("a preset's walking style is applied and kept as the selected gait", () => 
   assert.equal(r.state().gait, "zombie_1d");
 });
 
-test("presets run on a fresh course layout and every preset has a label in both languages", () => {
+test("presets run on a fresh course layout and every preset has an English label", () => {
   const run = section(robot, "async function runPreset(", "function setSeconds(");
   assert.match(run, /setLayout\("course", true\);/);
   assert.match(run, /if \(withRecording\) \{ setSeconds\(plan\.seconds\); await record\(\); \}/);
@@ -145,7 +145,7 @@ test("presets run on a fresh course layout and every preset has a label in both 
   for (const key of [...keys.map((k) => `motion.preset.${k}`), ...cams, "motion.world.gym", "motion.world.course", ...objects,
     "motion.presets", "motion.presetTry", "motion.presetRecord", "motion.presetHint", "motion.presetTimeout", "motion.camera",
     "motion.worldLabel", "motion.objects", "motion.objectsHint", "motion.promptAdd", "motion.promptAdded", "motion.promptNone"]) {
-    assert.equal(i18n.split(`"${key}":`).length - 1, 2, `${key} should be defined once per language`);
+    assert.equal(i18n.split(`"${key}":`).length - 1, 1, `${key} should be defined once`);
   }
 });
 
@@ -268,7 +268,7 @@ test("approval goes through the animate endpoint and frames are never auto-rende
   assert.match(app, /\$\("sk-review-animate"\)\.disabled = sketchReview\.busy \|\| st !== "awaiting";/);
 });
 
-test("new Motion strings exist in Turkish and English", () => {
+test("new Motion strings exist in English", () => {
   const keys = [
     "sketch.makeFrame",
     "sketch.editMissing", "sketch.editMissingNote", "sketch.reviewTitle", "sketch.reviewText", "sketch.reviewTextPh",
@@ -284,6 +284,6 @@ test("new Motion strings exist in Turkish and English", () => {
   ];
   for (const key of keys) {
     const count = i18n.split(`"${key}":`).length - 1;
-    assert.equal(count, 2, `${key} should be defined once per language`);
+    assert.equal(count, 1, `${key} should be defined once`);
   }
 });

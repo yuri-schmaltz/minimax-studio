@@ -23,13 +23,13 @@ test("stale picks of deleted items do not count as a full selection", () => {
   assert.deepEqual(pick([], ["gone"]), { full: false, next: [] });
 });
 
-test("the button is wired for videos and photos and has both languages", () => {
+test("the button is wired for videos and photos and has English labels", () => {
   assert.match(html, /id="btn-gallery-select-all"/);
   assert.match(app, /\$\("btn-gallery-select-all"\)\?\.addEventListener\("click", toggleGallerySelectAll\);/);
   assert.match(app, /state\.galleryPhotoPickNames = next;\s*patchGalleryPhotoSelection\(\);/);
   assert.match(app, /state\.galleryVideoPickIds = next;\s*patchGalleryVideoSelection\(\);/);
   assert.match(app, /event\.target\.closest\?\.\("input, textarea, select, \[contenteditable='true'\]"\)/, "Ctrl+A still selects text in fields");
   for (const key of ["gallery.selectAll", "gallery.selectNone", "gallery.selectAllTitle"]) {
-    assert.equal(i18n.split(`"${key}":`).length - 1, 2, key);
+    assert.equal(i18n.split(`"${key}":`).length - 1, 1, key);
   }
 });

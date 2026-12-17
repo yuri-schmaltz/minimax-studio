@@ -1480,7 +1480,7 @@
     $("play").parentElement.setAttribute("aria-label", tr ? "Şarkı oynatıcısı" : "Song player");
     $("mode-hint").textContent = hasAudio() && nextStart() + duration > source.duration + .001
       ? copy.remainingAudio : `${tr ? "Sonraki sahne" : "Next scene"}: ${timestamp(nextStart())} – ${timestamp(nextStart() + duration)}. ` + ($("sing").checked ? (tr ? 'Bu aralıktaki şarkı sesi üretimi yönlendirir. Dudak senkronu deneysel; sonucu kontrol et.' : 'This song interval drives generation. Lip sync is experimental; review the result.') : productionMode === "normal" ? copy.normalHint : copy.continuumHint);
-    $("preset-summary").textContent = `${$("quality").value}p · ${$("steps").value} ${copy.steps.toLowerCase()}${preset === "draft" ? " · Pika Flex" : " · LoRA yok"}`;
+    $("preset-summary").textContent = `${$("quality").value}p · ${$("steps").value} ${copy.steps.toLowerCase()}${preset === "draft" ? " · Pika Flex" : " · no LoRA"}`;
     const perSection = productionMode === "continuum" && promptLayout === "sections";
     $("continuum-settings").hidden = productionMode !== "continuum";
     $("continuum-state").textContent = productionMode === "continuum" ? "ON" : "OFF";
@@ -2051,7 +2051,7 @@
     },
   });
   const songCard = $("song").closest('.studio-upload-card');
-  const songRemove = document.createElement('button'); songRemove.type = 'button'; songRemove.className = 'music-song-remove'; songRemove.textContent = '×'; songRemove.setAttribute('aria-label', 'Şarkıyı kaldır'); songCard.append(songRemove);
+  const songRemove = document.createElement('button'); songRemove.type = 'button'; songRemove.className = 'music-song-remove'; songRemove.textContent = '×'; songRemove.setAttribute('aria-label', 'Remove song'); songCard.append(songRemove);
   songRemove.addEventListener('click', () => { $("song").value = ''; $("song").dispatchEvent(new Event('change')); });
   const assetThumb = document.createElement('div'); assetThumb.className = 'music-character-gallery'; $("character").closest('.studio-upload-card').append(assetThumb);
   function refreshUploads() {
