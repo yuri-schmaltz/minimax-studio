@@ -144,6 +144,14 @@ Studio never replaces Comfy. If Studio fails, use **Open ComfyUI** as before.
 - **Director / Cinema:** production types for Film/Trailer, Music Video, Commercial, Intro and Outro; simplified content-first JSON import; character, location and scene bindings; continuous shot chains.
 - **Music video planning:** upload a song, add a visual concept and lyrics, create editable lyric timing notes, then prepare a visual clip plan. This assists visual planning; it is not automatic beat-sync or lip-sync.
 
+### Auto-Tune, timeline editor and Agent Access
+
+Three tools sit next to the Studio workspaces. Each has its own guide under `studio/docs/`.
+
+- **Auto-Tune** (button in the bottom-right corner) reads the GPU, VRAM and system RAM and proposes starting settings for a render: short edge, clip length, steps, sampler, scheduler and acceleration. Pick a goal (draft, balanced, quality) and a mode, then **Apply to Scene** writes the values into the Scene controls. It never loads a model, and a request that does not fit the card is clamped with a warning. See [Auto-Tune](studio/docs/AUTO_TUNE.md). The tiers are a heuristic table, not a benchmark; the guide says how to recalibrate them.
+- **Editor** (`/editor`, or **Editör** in the menu) cuts finished clips into one video: trim and reorder clips, set volume or mute, place extra audio, add titles, and export a single MP4. A project is a small JSON file that stores decisions only, so editing never rewrites a generated clip and deleting a project never touches the gallery. One video track, no transitions or effects. See [Editor](studio/docs/EDITOR.md).
+- **Agent Access (MCP)** lets an AI agent drive the Studio through a local Model Context Protocol server: status, Auto-Tune, render, queue, gallery and editor export. The server is standard library only and talks to `127.0.0.1`, so no extra package and no new port. Start it with `python -m lib.mcp_server` from the `studio` folder. See [Agent Access](studio/docs/AGENT_ACCESS.md).
+
 ### Shot review, reference excerpts and LoRA guidance
 
 Vehicle sheets use four full-vehicle views in a 2×2 grid: front, rear, right side and left side. H3-Image draws each as a separately named reference image. Existing vehicle images stay unchanged until the card is regenerated.
@@ -944,6 +952,24 @@ Warm thanks to the community members whose bug reports and feature ideas helped 
 - mangpepe1945-stack
 
 Your feedback on video continuation, file selection, queue control, LoRAs, scene workflow, translations, and rendering reliability directly shaped these updates.
+
+---
+
+## Tests
+
+The suite runs from the repository root and needs no GPU, no ComfyUI and no model weights.
+
+```bash
+# Python — install the CPU torch wheel first, then the test dependencies
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r studio/requirements-test.txt
+pytest
+
+# JavaScript — Node 20 or newer, no npm packages
+node --test studio/tests
+```
+
+`pytest` alone works too: `pytest.ini` points at `studio/tests`. Tests that need ffmpeg skip themselves when it is not installed. [GitHub Actions](.github/workflows/ci.yml) runs both suites on every push to `main` and on pull requests.
 
 ---
 

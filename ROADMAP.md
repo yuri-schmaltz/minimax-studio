@@ -29,6 +29,10 @@ User-approved direction (24 November 2026): distribute H3 Studio as a standalone
 
 ## Now / recently shipped
 
+- [x] Auto-Tune: hardware-aware starting settings for a render, applied to the Scene controls
+- [x] Timeline editor: non-destructive projects, trim, reorder, audio track, titles and MP4 export
+- [x] Agent Access: local MCP server exposing Studio status, Auto-Tune, render, queue, gallery and editor export
+- [x] GitHub Actions CI for the Python and JavaScript suites
 - [x] Prompt Library fundamentals (categories, preview cards, and local saves)
 - [ ] Prompt Library community contributions (account-free submissions, private review, and approved catalog)
 
