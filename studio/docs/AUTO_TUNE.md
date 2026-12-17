@@ -57,3 +57,26 @@ The policy is a table, not a benchmark. It is a safe first attempt, not a
 guarantee: a long reference chain or another application holding VRAM can
 still push a render over the edge. Treat a failure as a signal to drop one
 step on the ladder, not as a bug in the tier.
+
+## Calibration
+
+The tiers above have not been measured on real renders. They were written
+from the short edge, step count and offload behaviour the model documents,
+and they are deliberately conservative.
+
+`studio/tools/measure_autotune.py` measures them. It queues a matrix of
+settings through the Studio, samples the board's VRAM while each render
+runs, and reports what actually fit:
+
+```bash
+python studio/tools/measure_autotune.py                 # print the plan only
+python studio/tools/measure_autotune.py --quick         # ten renders, one axis at a time
+python studio/tools/measure_autotune.py --run --quick   # render them
+python studio/tools/measure_autotune.py --run --out measurements.json
+```
+
+Nothing is rendered without `--run`, and it refuses to start while the
+Studio queue is busy unless `--force` is passed. The report lists, per short
+edge, the longest clip that stayed inside 90% of the board's VRAM, and it
+names any setting the current tier would have recommended that overflowed.
+Use it before changing a tier, and record the GPU the numbers came from.
