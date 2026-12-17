@@ -34,4 +34,4 @@ jobs:
         with:
           node-version: "22"
       - name: Run the node test files
-        run: node --test studio/tests
+        run: node --test studio/tests/*.test.js
