@@ -797,6 +797,10 @@ app.include_router(create_game_router(
     refs_dirs=lambda: [REFS, COMFY_INPUT],
     out_root=lambda: DATA / "game",
 ))
+from lib.autotune_api import create_router as create_autotune_router
+app.include_router(create_autotune_router())
+from lib.editor_api import create_router as create_editor_router
+app.include_router(create_editor_router(DATA, gallery=lambda: _gallery, comfy_output=COMFY_OUTPUT))
 _gallery: list[dict] = []
 _sessions: dict[str, dict] = {}
 _queue_task: Optional[asyncio.Task] = None
@@ -11788,6 +11792,32 @@ async def index():
         STATIC / "index.html",
         headers={"Cache-Control": "no-store, max-age=0"},
     )
+
+
+@app.get("/editor")
+async def editor_page():
+    return FileResponse(
+        STATIC / "editor.html",
+        headers={"Cache-Control": "no-store, max-age=0"},
+    )
+
+
+@app.get("/api/agent-access/info")
+async def agent_access_info():
+    """How an AI agent connects to this Studio through MCP."""
+    from lib import mcp_server
+
+    return {
+        "server": {"name": mcp_server.SERVER_NAME, "version": mcp_server.SERVER_VERSION},
+        "protocol_version": mcp_server.PROTOCOL_VERSION,
+        "command": "python -m lib.mcp_server",
+        "cwd": "studio",
+        "env": {"H3_STUDIO_URL": f"http://127.0.0.1:{PORT}"},
+        "tools": [
+            {"name": tool["name"], "description": tool["description"]}
+            for tool in mcp_server.TOOLS
+        ],
+    }
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")

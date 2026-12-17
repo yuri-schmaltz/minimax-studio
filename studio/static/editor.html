@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>H3 Studio — Editor</title>
+  <link rel="stylesheet" href="/static/editor.css?v=1" />
+</head>
+<body>
+  <header class="ed-top">
+    <div class="ed-brand">H3 <span>Studio</span> · Editor</div>
+    <div class="ed-top-actions">
+      <button type="button" id="ed-export" class="ed-btn ed-btn-primary">Export MP4</button>
+      <a class="ed-btn" href="/">Back to Studio</a>
+    </div>
+  </header>
+
+  <main class="ed-layout">
+    <aside class="ed-side">
+      <h2>Projects</h2>
+      <div class="ed-new">
+        <input type="text" id="ed-new-name" placeholder="New project name" maxlength="120" />
+        <button type="button" id="ed-create" class="ed-btn">Create</button>
+      </div>
+      <ul id="ed-projects" class="ed-list"></ul>
+
+      <h2>Media</h2>
+      <p class="ed-hint">Finished clips from the gallery.</p>
+      <ul id="ed-media" class="ed-list ed-media"></ul>
+    </aside>
+
+    <section class="ed-main">
+      <div class="ed-project-bar">
+        <input type="text" id="ed-name" class="ed-title" maxlength="120" />
+        <select id="ed-aspect">
+          <option value="16:9">16:9</option>
+          <option value="9:16">9:16</option>
+          <option value="1:1">1:1</option>
+          <option value="21:9">21:9</option>
+          <option value="4:3">4:3</option>
+          <option value="3:4">3:4</option>
+        </select>
+        <select id="ed-quality">
+          <option value="352">352p</option>
+          <option value="480">480p</option>
+          <option value="608">608p</option>
+          <option value="736">736p</option>
+          <option value="768">768p</option>
+          <option value="1088">1088p</option>
+        </select>
+        <span id="ed-duration" class="ed-duration">0.0s</span>
+        <button type="button" id="ed-delete" class="ed-btn ed-btn-danger">Delete project</button>
+      </div>
+
+      <div class="ed-preview">
+        <video id="ed-video" controls preload="metadata"></video>
+        <p id="ed-preview-hint" class="ed-hint">Select a clip to preview it.</p>
+      </div>
+
+      <div class="ed-track">
+        <h3>Video</h3>
+        <div id="ed-clips" class="ed-clips"></div>
+      </div>
+      <div class="ed-track">
+        <h3>Audio</h3>
+        <div id="ed-audio" class="ed-clips"></div>
+      </div>
+      <div class="ed-track">
+        <h3>Titles</h3>
+        <div id="ed-titles" class="ed-clips"></div>
+        <div class="ed-title-form">
+          <input type="text" id="ed-title-text" placeholder="Title text" maxlength="200" />
+          <input type="number" id="ed-title-start" value="0" min="0" step="0.1" title="Start (s)" />
+          <input type="number" id="ed-title-duration" value="3" min="0.2" step="0.1" title="Duration (s)" />
+          <button type="button" id="ed-title-add" class="ed-btn">Add title</button>
+        </div>
+      </div>
+
+      <div id="ed-status" class="ed-status" role="status" aria-live="polite"></div>
+    </section>
+
+    <aside class="ed-inspector">
+      <h2>Inspector</h2>
+      <div id="ed-inspector-body" class="ed-inspector-body">
+        <p class="ed-hint">Select a clip, audio item or title.</p>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/static/editor.js?v=1"></script>
+</body>
+</html>

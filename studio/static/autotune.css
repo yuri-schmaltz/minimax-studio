@@ -1,0 +1,73 @@
+.h3x-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: flex;
+  gap: 8px;
+}
+
+.h3x-fab button {
+  font: inherit;
+  cursor: pointer;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid #2b2f37;
+  background: #1b1d22;
+  color: #e8e9ee;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+
+.h3x-fab button:hover { border-color: #ff8a3d; }
+
+.h3x-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.h3x-backdrop[hidden] { display: none; }
+
+.h3x-modal {
+  width: min(560px, 100%);
+  max-height: 86vh;
+  overflow: auto;
+  background: #1b1d22;
+  color: #e8e9ee;
+  border: 1px solid #2b2f37;
+  border-radius: 12px;
+  padding: 16px;
+  font: 14px/1.45 "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.h3x-modal h2 { margin: 0 0 10px; font-size: 16px; }
+.h3x-modal .h3x-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.h3x-modal label { color: #9aa0ad; font-size: 12px; }
+.h3x-modal select, .h3x-modal button, .h3x-modal code {
+  font: inherit;
+  color: #e8e9ee;
+  background: #23262d;
+  border: 1px solid #2b2f37;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.h3x-modal button { cursor: pointer; }
+.h3x-modal button.h3x-primary { background: #ff8a3d; border-color: #ff8a3d; color: #1a1206; font-weight: 600; }
+.h3x-modal ul { margin: 6px 0 10px; padding-left: 18px; }
+.h3x-modal .h3x-warn { color: #ffb454; }
+.h3x-modal .h3x-ok { color: #57c98b; }
+.h3x-modal pre {
+  background: #121316;
+  border: 1px solid #2b2f37;
+  border-radius: 8px;
+  padding: 10px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.h3x-modal .h3x-close { float: right; }
