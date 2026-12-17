@@ -1,6 +1,6 @@
 # Optional film LoRAs and workflows
 
-Pinokio now provides **Optional Film LoRAs** and **Optional Film Tools**. These are separate from the default installation. Studio Settings links to the installed ComfyUI tools.
+**Optional Film LoRAs** and **Optional Film Tools** are separate from the default installation. Studio Settings links to the installed ComfyUI tools.
 
 The adapter catalog includes Natural Face & Speech v2, Camera Motion, FaceSwap REF2VA, Character Swap, Focus Slider and Detail Slider. The installer compares existing SHA256 hashes, reuses matching files, and validates the downloaded container, size and published hash before activation. It does not overwrite a valid file with an HTML error response.
 
@@ -23,7 +23,7 @@ Character/creature cards request three views (front full body, back full body, f
 
 Existing automatically generated sheets are replaced. Manually uploaded card images are preserved; a full card must free enough slots before queuing. LoRA-enabled characters cannot generate or attach sheets. The optional API request accepts a second clothing reference for characters; the Studio card action takes one source image.
 
-The standalone **H3 Studio Look Sheets - Basic API.json** workflow remains available in ComfyUI for person/outfit experiments. The creator's more elaborate two-stage workflow can require additional utility nodes. Install **Film Tools** in Pinokio and restart ComfyUI if the Look Sheets nodes are unavailable. No extra sheet model is downloaded by the card action.
+The standalone **H3 Studio Look Sheets - Basic API.json** workflow remains available in ComfyUI for person/outfit experiments. The creator's more elaborate two-stage workflow can require additional utility nodes. Install **Film Tools** and restart ComfyUI if the Look Sheets nodes are unavailable. No extra sheet model is downloaded by the card action.
 
 ## Video/audio latent continuation
 

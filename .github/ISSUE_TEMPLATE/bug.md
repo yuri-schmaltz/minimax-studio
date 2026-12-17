@@ -1,6 +1,6 @@
 ---
 name: Bug / Sorun
-about: Something broke in H3 Studio or the Pinokio launcher
+about: Something broke in H3 Studio or its ComfyUI backend
 title: "[Bug] "
 labels: bug
 ---
@@ -18,8 +18,8 @@ labels: bug
 **Ortam / Environment**
 - OS:
 - GPU / VRAM:
-- Pinokio / Studio version (commit or date):
+- Studio version (commit or date):
 - TR or EN UI:
 
 **Log (varsa)**
-`studio/logs/latest.log` veya Pinokio `logs/api/` — gizlilik için key sil.
+`studio/logs/latest.log` — gizlilik için key sil.

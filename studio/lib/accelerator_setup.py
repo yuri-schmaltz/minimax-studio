@@ -41,7 +41,7 @@ def sm_number(compute_cap) -> int | None:
 
 
 def sage_wheel(system: str, machine: str, compute_cap, gpu_name: str) -> str | None:
-    """Same wheel choice as torch.js. GTX 10/16 and non-NVIDIA stay without Sage."""
+    """Same wheel choice as the install. GTX 10/16 and non-NVIDIA stay without Sage."""
     sm = sm_number(compute_cap)
     name = gpu_name or ""
     if system == "Windows":

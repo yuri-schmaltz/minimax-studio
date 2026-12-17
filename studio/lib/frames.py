@@ -10,7 +10,7 @@ from pathlib import Path
 def _ffmpeg() -> str:
     exe = shutil.which("ffmpeg")
     if not exe:
-        raise RuntimeError("ffmpeg not found (Pinokio PATH / conda)")
+        raise RuntimeError("ffmpeg not found on PATH")
     return exe
 
 

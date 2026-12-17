@@ -17,7 +17,7 @@ Başarı = karakter/mekân film boyunca tanınır; cutaway sonrası drift yok; k
 - Kart adı shot’ta geçince otomatik görsel + şablon kilidi
 - Sistem `new` / `continue` kararını anlasın ve uygulasın
 - Kolay UI: cast → shot → kuyruk
-- Mevcut H3 / Comfy / Pinokio motorunu bozmadan üstüne bina
+- Mevcut H3 / Comfy motorunu bozmadan üstüne bina
 - **Sahne** (tek klip) ile **Direktör** (film) net ayrı workspace
 
 ## 3. Olanlar
@@ -50,7 +50,7 @@ Referans görsel ≠ I2V başlangıç. Continue = önceki klipin **son karesi**.
 - Cinema: `studio/lib/cinema.py`
 - Director: `studio/lib/director.py`
 - LLM: `studio/lib/llm.py`
-- Video: ComfyUI + MiniMax H3 (Pinokio)
+- Video: ComfyUI + MiniMax H3
 
 ## 6. New vs Continue
 

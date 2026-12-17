@@ -64,7 +64,7 @@ def encode_take(frames: Path, dest: Path, fps: int = FPS) -> float:
     """Encode a concatenated JPEG stream (one frame per JPEG) into an H.264 MP4; return seconds."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
-        raise RuntimeError("ffmpeg not found (Pinokio PATH / conda)")
+        raise RuntimeError("ffmpeg not found on PATH")
     dest.parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run([
         ffmpeg, "-hide_banner", "-v", "error", "-y", "-f", "mjpeg", "-framerate", str(fps), "-i", str(frames),
@@ -79,7 +79,7 @@ def encode_take(frames: Path, dest: Path, fps: int = FPS) -> float:
 def frame_count(video: Path) -> int:
     ffprobe = shutil.which("ffprobe")
     if not ffprobe:
-        raise RuntimeError("ffprobe not found (Pinokio PATH / conda)")
+        raise RuntimeError("ffprobe not found on PATH")
     result = subprocess.run([
         ffprobe, "-v", "error", "-select_streams", "v:0", "-count_packets",
         "-show_entries", "stream=nb_read_packets", "-of", "default=nokey=1:noprint_wrappers=1", str(video),

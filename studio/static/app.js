@@ -11796,7 +11796,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
         fillLoraShop();
         if (i % 5 === 0) toast(tf("toast.loraDownloadingProgress", { label: spec.label }));
       }
-      throw new Error(tt("err.loraStillDownloadingPinokio"));
+      throw new Error(tt("err.loraStillDownloading"));
     } catch (e) {
       const message = loraDownloadMessage(e.message);
       state.loraDownload = { busy: false, id: spec.id, error: message };

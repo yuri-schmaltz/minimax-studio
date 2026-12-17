@@ -4,7 +4,7 @@
 
 The skill requires an existing H3 Studio installation for execution, its model files, supported hardware and an agent with local HTTP access. It can draft prompts without those prerequisites. It does not include model licenses, weights, paid APIs or an installation service.
 
-If Pinokio is available, discover the requested app and use its reported ready URL. Otherwise obtain the URL from the user. Inspect `/openapi.json` before mutations. Treat a connection failure as a runtime/connectivity problem, not proof the app is uninstalled.
+Discover the requested app and use its reported ready URL; otherwise obtain the URL from the user. Inspect `/openapi.json` before mutations. Treat a connection failure as a runtime/connectivity problem, not proof the app is uninstalled.
 
 Read-only operations observed in H3 Studio:
 - `GET /api/health`
@@ -17,7 +17,7 @@ Read the existing queue before creating work. An installed model's filename is m
 
 Music workspace saves use optimistic concurrency: GET `/api/music-workspace/projects/{key}` first and PUT `{name, state, expected_revision}` using the returned `revision` (legacy records start at 0). An existing record rejects missing or stale revisions with 409. On conflict, reload and reconcile the current work; never retry the old state with a newly fetched revision. Named projects and `draft` have independent revisions. This prevents an older open page from overwriting API edits.
 
-Resolve the live Pinokio `ready_url` for every production session; a previously
+Resolve the live ready URL for every production session; a previously
 working port can belong to an old Studio process. Before reporting a submission
 as started, verify its returned ID in the user's open Studio production list.
 After completion, verify the same ID in its Gallery. Studio holds a data-directory

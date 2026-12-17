@@ -334,7 +334,7 @@ class EmbeddedLlm:
             import llama_cpp  # noqa: F401
         except ImportError as e:
             raise RuntimeError(
-                "llama-cpp-python is missing — Pinokio: Update / Install "
+                "llama-cpp-python is missing — install the studio dependencies "
                 "(studio/requirements.txt → llama-cpp-python)."
             ) from e
 
@@ -351,7 +351,7 @@ class EmbeddedLlm:
             from huggingface_hub import hf_hub_download
         except ImportError as e:
             raise RuntimeError(
-                "huggingface_hub is missing — install the studio dependencies with Pinokio Update / Install."
+                "huggingface_hub is missing — install the studio dependencies (studio/requirements.txt)."
             ) from e
         path = hf_hub_download(
             repo_id=meta["repo"],

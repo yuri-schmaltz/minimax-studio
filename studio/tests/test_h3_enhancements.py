@@ -72,7 +72,7 @@ class Enhancements(unittest.TestCase):
     def test_setup_errors_tell_users_what_to_do(self):
         studio = Path(__file__).resolve().parents[1]
         node = (studio / 'comfy_nodes/h3_studio_enhancements/__init__.py').read_text(encoding='utf-8')
-        self.assertIn('Run Update in Pinokio', node)
+        self.assertIn('Install it and restart ComfyUI', node)
         server = (studio / 'server.py').read_text(encoding='utf-8')
         self.assertIn('rendered with Spectrum on', server)
         self.assertNotIn('older Continuum run used Spectrum', server)

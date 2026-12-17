@@ -6,13 +6,13 @@ Optional H3 tools: [LightVAE decoder, ColorAnchor, Spectrum and Meridian prerequ
 
 Queuing a second clip no longer stops Comfy at 10% with "Server got itself in trouble". A failed clip leaves the render worker open, and an independent clip releases the GPU before it starts. Writing Cinematic as the angle picks one prepared viewpoint.
 
-Update through Pinokio. Restart Studio and Comfy when the queue is empty, then reload the browser.
+Update with `git pull`, then restart Studio and ComfyUI when the queue is empty and reload the browser.
 
 ## Update #2
 
 Character cards send the separate face still with the body view and lock that face. A famous or generic version of the name does not replace the person in the picture. Motion **Character / Object** can scan the source and lock one character, the same way Face Swap locks one face. The music workspace keeps playing after the song ends, without audio, and MP4 export includes every scene; the tail after the song is silent. Gallery clips can be upscaled. The music workspace also has drag reordering, a confirmed remove button, and fullscreen playback.
 
-Update through Pinokio. Restart Studio when the queue is empty, then reload the browser. Existing projects and outputs stay.
+Update with `git pull`, then restart Studio when the queue is empty and reload the browser. Existing projects and outputs stay.
 
 ## 9.3.2 — Chapter sequences and render pause
 
@@ -44,7 +44,7 @@ Optional Spectrum acceleration is available below Video engine in Scene and Sett
 
 Add scenes directly inside empty chapters, produce all chapters or one chapter explicitly, and export 2–3 second clips using a four-second render followed by trimming. The Support panel now links to Erdin's Buy Me a Coffee page, with aligned chapter actions and a styled repository-star button. See the [9.1.1 release notes](docs/releases/v9.1.1.md).
 
-After updating in Pinokio, stop and start Studio, then reload the browser.
+After updating, restart Studio, then reload the browser.
 
 ## v9.1.0 — Appearance, Scene audio and creator tools
 
@@ -52,7 +52,7 @@ Appearance settings are now available in the public build under **Settings → A
 
 This update also adds single-clip audio input in Scene, categorized film LoRAs, automatic compatible speed presets, an optional shared RefMod switch, managed model storage, H3/Qwen reference asset generation and library reuse fixes. Optional adapter weights are downloaded on demand; HyperFlow remains experimental. See the [9.1 release notes](docs/releases/v9.1.0.md) and [Scene audio guide](docs/scene-audio.md).
 
-After updating in Pinokio, stop and start Studio, then reload the browser to load the new backend, tools and interface.
+After updating, restart Studio, then reload the browser to load the new backend, tools and interface.
 
 ## v9.0.0 — Film & AI Director update
 
@@ -63,7 +63,7 @@ After updating in Pinokio, stop and start Studio, then reload the browser to loa
 - **Production tools:** four vehicle views, individual asset-image deletion, shot review and previewed repairs, and trimmed video/audio reference uploads.
 - **Interface polish:** wider Settings forms, responsive LoRA cards, and expanded English/Turkish translations.
 
-**Update:** stop Studio, choose **Update** in Pinokio, then start it again and refresh the browser with **Ctrl+F5**. No reset or model re-download is needed for this app update. AI Director requires a configured, reachable LLM provider. Character likeness and continuation quality still depend on the selected model, adapter and inputs.
+**Update:** stop Studio, run `git pull`, start it again and refresh the browser with **Ctrl+F5**. No reset or model re-download is needed for this app update. AI Director requires a configured, reachable LLM provider. Character likeness and continuation quality still depend on the selected model, adapter and inputs.
 
 See [AI Director](docs/ai-director.md), [optional models](docs/optional-models.md), and [release notes](docs/releases/v9.0.0.md).
 
@@ -71,7 +71,7 @@ See [AI Director](docs/ai-director.md), [optional models](docs/optional-models.m
   <img src="github-preview.png" alt="MiniMax H3 Studio" width="640" />
 </p>
 
-Pinokio 1-click launcher: [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) in ComfyUI, plus **H3 Studio** (Director, Plan, cinema studio, English UI). NVIDIA GPU.
+[MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) in ComfyUI, plus **H3 Studio** (Director, Plan, cinema studio, English UI). NVIDIA GPU. Start it with the commands in [H3 Studio](#h3-studio-custom-ui).
 
 H3 is an omni-modal generative system: it takes text, images, video and audio as context and generates **video with native stereo audio** — 4–15 seconds, 24 FPS, 32 kHz stereo, in a wide range of aspect ratios (21:9 through 9:16). It handles 11 languages of spoken dialogue.
 
@@ -79,7 +79,7 @@ Default output is a 768-pixel short edge, but that is a default, not a limit —
 
 ---
 
-## What this launcher installs
+## What the install sets up
 
 | Component | File | Size |
 |---|---|---|
@@ -92,7 +92,7 @@ Default output is a 768-pixel short edge, but that is a default, not a limit —
 
 Plus ComfyUI and its virtualenv (~10 GB).
 
-Needed for every still image, from **Download Models → H3-Image** (22.2 GB): `minimax_h3_image_pruned_int8_convrot.safetensors` and `minimax_h3_image_vae_fp16.safetensors`. It draws Studio's still images and reuses the H3-Encoder above. See [Still images](#still-images-h3-image-only).
+Needed for every still image, from **Settings → Models → H3-Image** (22.2 GB): `minimax_h3_image_pruned_int8_convrot.safetensors` and `minimax_h3_image_vae_fp16.safetensors`. It draws Studio's still images and reuses the H3-Encoder above. See [Still images](#still-images-h3-image-only).
 
 ### Why these files and not the official ones
 
@@ -113,9 +113,9 @@ ComfyUI's `comfy/quant_ops.py` disables the accelerated `comfy-kitchen` CUDA bac
 
 Because every weight here is quantized, a cu12x torch build would still *run*, but on a dramatically slower path.
 
-In practice ComfyUI's current `requirements.txt` **already** resolves to a CUDA 13 stack from PyPI — torch 2.13.0 (which depends on `nvidia-cudnn-cu13` / `nvidia-nccl-cu13`), torchvision 0.28.0, torchaudio 2.11.0 — so nothing needs fixing today. This launcher still ships its own `torch.js` pinning those exact versions to the cu130 index (`torch==2.13.0+cu130` etc.) as a **guarantee**: if PyPI's default torch ever reverts to a cu12x build, the launcher keeps working. The pins are equal to what ComfyUI resolves, so the step is a no-op on an up-to-date install rather than a downgrade.
+In practice ComfyUI's current `requirements.txt` **already** resolves to a CUDA 13 stack from PyPI — torch 2.13.0 (which depends on `nvidia-cudnn-cu13` / `nvidia-nccl-cu13`), torchvision 0.28.0, torchaudio 2.11.0 — so nothing needs fixing today. The install pins those exact versions to the cu130 index (`torch==2.13.0+cu130` etc.) as a **guarantee**: if PyPI's default torch ever reverts to a cu12x build, the install keeps working. The pins are equal to what ComfyUI resolves, so the step is a no-op on an up-to-date install rather than a downgrade.
 
-The local `torch.js` also exists because the **stock** `system/examples/torch.js` pins `torch 2.7.0+cu128`, which *would* silently break the quantized path.
+The pin also exists because a CUDA 12 build *would* silently break the quantized path.
 
 ### Requirements
 
@@ -127,14 +127,19 @@ The local `torch.js` also exists because the **stock** `system/examples/torch.js
 
 ## H3 Studio (custom UI)
 
-Start opens **ComfyUI** (backend) and **H3 Studio** (simple front end). The Studio interface and the Director chat are in English (US) only. Pinokio menu:
+The Studio interface and the Director chat are in English (US) only. Start the backend and the front end in two terminals, using the environment in `app/env`:
 
-| Menu | Opens |
-|---|---|
-| **Open H3 Studio** (default) | Custom UI — prompt, 5/10/15s, continue, batch queue, Director, system bar |
-| **Open ComfyUI** | Unmodified Comfy node graph (always available) |
+```bash
+# ComfyUI (backend) — http://127.0.0.1:8188
+cd app
+env/bin/python ../comfy_boot.py --listen 127.0.0.1 --disable-auto-launch --disable-pinned-memory
 
-Studio never replaces Comfy. If Studio fails, use **Open ComfyUI** as before.
+# H3 Studio (front end) — http://127.0.0.1:8787
+cd studio
+../app/env/bin/python -m uvicorn server:app --host 127.0.0.1 --port 8787
+```
+
+Studio never replaces Comfy. If Studio fails, open ComfyUI at `http://127.0.0.1:8188` as before.
 
 ### Latest Studio update
 
@@ -163,11 +168,11 @@ Director's shot reference selections now feed the same resolver. Explicit select
 
 - Open **Cinema → Shot review** (TR: **Sahne denetimi**). **Basic check** detects empty/identical prompts, malformed dialogue tags and invalid continuation boundaries. **Review with Director** uses your configured LLM to suggest event, dialogue and state-consistency warnings. This reviews written plans, not rendered video quality.
 - Select flagged shots → **Repair selected shots** → inspect current/proposed prompts → **Apply preview**. Drafting never saves or queues videos. Only selected shots are changed; approved shots stay intact. Queued/running shots cannot be repaired. Editing the plan, settings, references or active LoRA guidance invalidates the old checkpoint. Checkpoints expire after one hour or a server restart.
-- Video references and character voice uploads now offer a preview with exact start/end seconds, 3/5/10-second shortcuts, video filmstrip or audio waveform where supported. **Use selection** creates a separate excerpt (0.1–15 seconds); **Use full file** retains the existing upload behavior. Originals are not overwritten. FFmpeg must be available in the launcher environment.
+- Video references and character voice uploads now offer a preview with exact start/end seconds, 3/5/10-second shortcuts, video filmstrip or audio waveform where supported. **Use selection** creates a separate excerpt (0.1–15 seconds); **Use full file** retains the existing upload behavior. Originals are not overwritten. FFmpeg must be available in the environment that runs the Studio.
 - Choose LoRAs, then **LoRA guidance** beside the selector. Edit usage recommendations and comma-separated triggers. Guides are saved locally in `studio/data/lora_guidance.json`; a `<filename>.guide.txt` beside a LoRA can also supply initial guidance. Only selected adapters' bounded guides reach Director, scene rewriting and repair; cast/action/dialogue instructions take priority.
 - Under **Settings → Advanced H3 models → Video VAE**, the optional **Automatic INT8 ConvRot VAE** profile uses `minimax_h3_video_vae_int8_convrot.safetensors` only when installed and the selected transformer is INT8 ConvRot. Otherwise it falls back to FP16. Manual VAE selections take priority. No weights are downloaded and the default remains FP16; performance gains have not been benchmarked.
 
-API additions (replace `BASE_URL` with the Studio URL reported by Pinokio):
+API additions (replace `BASE_URL` with the Studio URL, `http://127.0.0.1:8787` by default):
 
 ```javascript
 const report = await fetch(`${BASE_URL}/api/cinema/review`, {
@@ -223,7 +228,7 @@ httpx.post(f'{BASE_URL}/api/models/downloads/install', json={'all': True}).raise
 
 ### Still images: H3-Image, plus H3 Studio for Director cards
 
-Every still Studio draws uses **MiniMax-H3-Image** in Studio's own ComfyUI: a shot's opening frame, a frame with reference pictures, drawing → frame, and Scene's **Generate with H3-Image** reference and first/last-frame buttons. Qwen-Image and the separate Image Studio app are no longer used. Without the H3-Image files the request fails and names the files to download from **Download Models → H3-Image**.
+Every still Studio draws uses **MiniMax-H3-Image** in Studio's own ComfyUI: a shot's opening frame, a frame with reference pictures, drawing → frame, and Scene's **Generate with H3-Image** reference and first/last-frame buttons. Qwen-Image and the separate Image Studio app are no longer used. Without the H3-Image files the request fails and names the files to download from **Settings → Models → H3-Image**.
 
 Director's **Image generation method** switch (saved per film) picks how character/creature/vehicle/location card images are made:
 
@@ -372,7 +377,7 @@ These local servers power **Director / Rewrite only**. H3 video still needs Comf
 One-time after update (if Studio deps missing):
 
 ```text
-Pinokio → Install   (or: uv pip install -r studio/requirements.txt inside app/env)
+uv pip install -r studio/requirements.txt inside app/env
 ```
 
 Studio talks to Comfy at the URL captured on start (`COMFY_URL`). Bottom bar shows CPU / RAM / GPU / VRAM / disk (ACE-Step–style, horizontal).
@@ -420,7 +425,7 @@ Production **Ayarlar**: named list — **click a LoRA to download it**, then **U
 | **Spatial & Physics** | ~148 MB | Collision / gravity / objects · stacks with turbo. |
 | **Ref2V Turbo (8 step)** | ~933 MB | Ref/face only · 8-step · skipped on T2V (fills the Ref turbo gap). |
 | **Photoreal still** | ~148 MB | Character/location sheets only · trigger `ph0t0r34l` · **not** applied to the video queue. |
-Missing files download into `app/models/loras` from Hugging Face when you click the name (or **Uygula**). Same files are also in Pinokio **Download Models**.
+Missing files download into `app/models/loras` from Hugging Face when you click the name (or **Uygula**).
 
 Drop extra H3 `.safetensors` via **LoRA ekle**, paste a Hugging Face **resolve** URL into **URL’den al**, or copy the file into `app/models/loras` — they appear in the same list. Studio hides SDXL / Pony / Wan / Flux / ClipProj files; those are not MiniMax H3 video LoRAs. Catalog hints may mention 4-step / 6-step as a recommendation only.
 
@@ -443,7 +448,7 @@ Studio enables `preview_first_shot` for Multishot jobs. Once shot 1 decodes, the
 
 In Scene settings, **Fast draft preview (TAE)** is an opt-in for testing composition and motion. It replaces only the video VAE decode with the Multishot pack's `H3TAEDecode`; sampling and audio still run normally. Expect softer, less accurate textures than a final render. Install [Kijai's H3 TAE checkpoint](https://huggingface.co/Kijai/MiniMax-H3-TAE) as `app/models/vae_approx/taeh3.safetensors` and restart ComfyUI before using it. If the checkbox is off, the normal video VAE path is unchanged.
 
-**Install (existing Pinokio install):** menu **Download Models → H3 Multishot (Seamless Chain) nodes**, or **Update**. Then **Stop → Start** so Comfy loads the pack.
+**Install:** download the H3 Multishot pack from **Settings → Models**, then restart ComfyUI so it loads the pack.
 
 **Cinema:** **Kesintisiz zincir** (on when the pack is present). Shot texts are joined with `---` and render as one clip per **take** (max 8 shots, e.g. 8×5s = 40s). In JSON, `takes[]` is the scene list of **one continuing film**: “5 sahneli” = 5 takes × 8 shots (Sahne 1…5), then concat. A flat `sections[]` list still auto-chunks every 8. Pack limit is 8 shots **per take**, not per film. Uncheck it to use the older per-shot Continue chain (last-frame I2V, up to 80 shots).
 
@@ -707,7 +712,7 @@ So 1080p is very much usable — it just costs time, and quality is reportedly b
 | FL2VA | New video without references, first frame, first–last frame, last-frame Continue, Continuum without references | LightX2V FL2V v1.2 (4 steps, `er_sde`) |
 | Ref2VA | Face lock / references, V2V, audio continue, Director scenes with asset cards, Continuum with references | LightX2V Ref2V (4 steps, `er_sde`) |
 
-Draft downloads the missing FL2VA adapter (LightX2V Ref2V must already be downloaded for Ref2VA shots), preserves character/style adapters, and waits for the download before submitting. The current engine and Spectrum blend remain selected, and subsequent manual step changes are respected. Studio graphs do **not** patch Sage Attention; instead `comfy_boot.py` starts ComfyUI with `--use-sage-attention` whenever the SageAttention 2 package from `torch.js` is installed (RTX 20 and newer). On an RTX 5060 Ti this was about 5% faster with no visible quality change.
+Draft downloads the missing FL2VA adapter (LightX2V Ref2V must already be downloaded for Ref2VA shots), preserves character/style adapters, and waits for the download before submitting. The current engine and Spectrum blend remain selected, and subsequent manual step changes are respected. Studio graphs do **not** patch Sage Attention; instead `comfy_boot.py` starts ComfyUI with `--use-sage-attention` whenever the SageAttention 2 package is installed (RTX 20 and newer). On an RTX 5060 Ti this was about 5% faster with no visible quality change.
 
 See **SageAttention 3** below if you want those kernels in Comfy itself; H3 Studio no longer uses them.
 
@@ -727,7 +732,7 @@ The gain grows with sequence length — H3 packs video and audio into one long s
 
 **What the script does:** installs a private CUDA 13.0 toolkit into `./cuda13` (~4.9 GB), clones `thu-ml/SageAttention`, compiles `sageattn3` for `sm_120a` (CUTLASS is auto-cloned; 15–25 min), installs the wheel, adds ComfyUI-KJNodes, then runs a live kernel check before marking success.
 
-The private toolkit is required because `torch/utils/cpp_extension.py` **raises** on a CUDA *major* mismatch, and Pinokio's bundled nvcc is 12.8 while our torch is cu130. Toolkit 13.0 matches torch's 13.0 exactly — not even a minor-version warning.
+The private toolkit is required because `torch/utils/cpp_extension.py` **raises** on a CUDA *major* mismatch, and the system nvcc is 12.8 while our torch is cu130. Toolkit 13.0 matches torch's 13.0 exactly — not even a minor-version warning.
 
 **How to actually use it.** `--use-sage-attention` will *not* select it — that flag picks SageAttention 1/2 and needs the separate `sageattention` package. ComfyUI registers this build as the `sage3` attention function, selected per-model via `transformer_options["optimized_attention_override"]`. Add KJNodes' **"Patch Sage Attention KJ"** node between your model loader and the sampler, mode **`sageattn3`**.
 
@@ -743,29 +748,25 @@ The private toolkit is required because `torch/utils/cpp_extension.py` **raises*
 
 ---
 
-## Menu
+## Running and maintaining
 
-| Item | Effect |
+| Task | How |
 |---|---|
-| **Start** | Launch ComfyUI and H3 Studio |
-| **Download Models** | Fetch any variant not currently on disk |
-| **Manage Disk Space** | Delete either transformer independently (21 GB each), re-downloadable later |
-| **Update** | Pull the latest launcher and Studio, then sync the backend: `git pull` ComfyUI + custom nodes, apply the pinned node versions, reinstall ComfyUI and Studio packages, restore cu130 torch |
-| **Switch version** | Move to an earlier release (or back to the latest) and sync the backend for it |
-| **Auto-update on Start** | Off by default. When On, Start pulls launcher updates before launching |
-| **Reset** | Delete ComfyUI and its venv. **Weights are kept** — they live on a Pinokio virtual drive, so a reset does not re-download 63 GB |
+| Start | Run the two commands under [H3 Studio](#h3-studio-custom-ui) |
+| Download models | **Settings → Models** in the Studio, or copy files into `app/models/` |
+| Free disk space | Delete either transformer from `app/models/diffusion_models` (21 GB each); re-downloadable from **Settings → Models** |
+| Update | `git pull` in the repository, then `git -C app pull` and reinstall the requirements |
+| Reset | Delete `app/` except `app/models`; the weights stay on disk |
 
-Weights are stored on a virtual drive under `PINOKIO_HOME/drive/drives/peers/`, linked into `app/models/`. Any peer ComfyUI install shares the same files rather than duplicating them.
+Weights live in `app/models/`. Another ComfyUI install can share them by pointing its model folders at the same directory instead of copying the files.
 
 ### Updates and earlier versions
 
-Start does not change the installed version unless **Auto-update on Start** is switched on, so a working setup stays as it is until you choose **Update**.
+Nothing updates itself: a working setup stays as it is until you run `git pull`.
 
-New code never runs on an old backend. Whenever the scripts that pin ComfyUI, custom nodes or packages changed since the last sync (after an update, a version switch, Pinokio's own version switch or an auto-update), Start runs the backend sync once before launching. A Studio-only change starts right away.
+After an update, restart ComfyUI and the Studio so the new code runs against the new backend. A Studio-only change only needs the Studio restart.
 
-**Switch version** lists releases from v9.4 on (the first one that includes the switcher) and keeps `studio/data` (films, gallery, settings) and the downloaded models. ComfyUI itself is not pinned, so an earlier release still runs on the newest ComfyUI. **Update** returns to the latest version.
-
-Moving Pinokio to another drive: copy or reinstall, then copy `studio/data` into the new install. Each install only changes its own folder.
+`studio/data` (films, gallery, settings) and the downloaded models survive an update. Moving the install to another disk means copying the folder and keeping `studio/data` and `app/models`.
 
 ---
 
@@ -773,7 +774,7 @@ Moving Pinokio to another drive: copy or reinstall, then copy `studio/data` into
 
 ### ComfyUI fails to start with `NameError: name 'List' is not defined`
 
-If the traceback ends in `comfy_kitchen/backends/eager/conv3d.py`, stop Studio and run **Update** in Pinokio to sync ComfyUI and its dependencies. If the same traceback persists, `comfy-kitchen` 0.2.40 is a reported workaround. Run the command from the Studio launcher directory and restart Studio afterward. A later Pinokio update may restore the version requested by ComfyUI.
+If the traceback ends in `comfy_kitchen/backends/eager/conv3d.py`, stop Studio and sync ComfyUI and its dependencies (`git -C app pull`, then reinstall `app/requirements.txt`). If the same traceback persists, `comfy-kitchen` 0.2.40 is a reported workaround. Run the command from the repository root and restart Studio afterward. A later ComfyUI update may restore the version ComfyUI requests.
 
 ```powershell
 uv pip install --python app/env/Scripts/python.exe comfy-kitchen==0.2.40
@@ -787,37 +788,9 @@ uv pip install --python app/env/bin/python comfy-kitchen==0.2.40
 
 Open **Motion → Motion Transfer**, add the source video and a clear photo of the target face, then leave the prompt empty and generate. The empty prompt activates Face Swap in v9.4.0. In builds with the **Face Swap** checkbox, enable it under **Motion Transfer**. Those builds also let you enter a prompt while Face Swap is enabled.
 
-### Web UI is blank inside the Pinokio app, but works in an external browser
-
-Not a launcher fault — Pinokio's HTTPS reverse proxy (**Caddy**) is missing. Caddy is what serves the `http://localhost:<PORT>` → `https://<PORT>.localhost` endpoints that Pinokio's *embedded* browser loads. Without it the webview has nothing to fetch, while `http://127.0.0.1:<PORT>` keeps working fine in a normal browser.
-
-This affects **every** Pinokio app, not just this one — a quick way to confirm is to open another installed app's Web UI and see if it is blank too.
-
-Diagnose:
-
-```bash
-grep -i caddy ~/pinokio/logs/stdout.txt | tail -3
-#   caddy version undefined
-#   caddy coerced null
-#   caddy satisfied? false        <- proxy unavailable
-
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:2019/config/   # Caddy admin API
-pterm which caddy                                                        # should print a path
-```
-
-Fix — install Caddy where Pinokio looks for it, then **restart Pinokio** so it re-runs the dependency check and starts the proxy:
-
-```bash
-conda install -y -n base -c conda-forge caddy
-```
-
-(A distro package works too — on Arch/CachyOS `caddy` is in the repos — but the conda route matches how Pinokio manages its other bundled binaries and is what its `satisfied?` check inspects.)
-
-Verify after restarting: `pterm which caddy` resolves, `http://localhost:2019/config/` answers, and `https://<PORT>.localhost` loads.
-
 ### Checking the app is actually up
 
-`http://127.0.0.1:8188` returning HTTP 200 means ComfyUI is healthy regardless of what the embedded view shows. If the sidebar shows **Open Web UI**, `start.js` captured the URL correctly and the launcher is working.
+`http://127.0.0.1:8188` returning HTTP 200 means ComfyUI is healthy.
 
 ## API
 
@@ -829,7 +802,7 @@ ComfyUI exposes an HTTP API on the same port as the web UI. The reliable way to 
 
 That file is the `prompt` object below. Find node IDs for the prompt text and the model loader by matching the `class_type` / `_meta.title` fields, then overwrite their `inputs` per request.
 
-Replace `PORT` with the port shown in the Pinokio terminal.
+Replace `PORT` with the port you started the Studio on.
 
 ### curl
 

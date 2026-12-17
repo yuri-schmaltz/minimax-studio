@@ -24,7 +24,7 @@ Consolidated 2026-11-23 from local files and accessible Codex conversations. Tit
 - `studio/static/app.js`, LoRA catalog and job/graph records: draft adapter routing and effective settings; UI selection alone is insufficient evidence.
 - `ROADMAP.md`: living priorities and deferred local Director/Rewrite design. Status must be rechecked, not inferred from this snapshot.
 - Local ASMR pack at `C:/Users/ERDIN/Desktop/tezgah-asmr/tezgah-asmr/` was the historical source for [craft-process.md](craft-process.md). Craft themes are summarized in the idea register. The old intake menu, fixed-duration template, and external image/video pipeline were not copied.
-- Legacy API note at `C:/Users/ERDIN/Documents/ChatGPT/minimax-h3-studio.git/pinokio_agent/skills/api/minimax-h3-studio/SKILL.md`: upload/generate/job retrieval and provenance guidance. It is a pointer source, not the actual running app repository.
+- Legacy API note kept outside this repository: upload/generate/job retrieval and provenance guidance. It is a pointer source, not the actual running app repository.
 
 ## How to reconcile changes
 

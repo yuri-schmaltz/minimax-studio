@@ -1,5 +1,5 @@
 """
-ComfyUI boot shim for Pinokio on Windows.
+ComfyUI boot shim used when the Studio starts ComfyUI.
 
 tqdm progress bars write \\r to stderr; under redirected/non-TTY stderr that
 raises OSError [Errno 22] and kills sampling mid-job. Force-disable tqdm
@@ -51,7 +51,7 @@ def main() -> None:
         ensure_default_accelerators(app_dir)
     except Exception as exc:
         print(f"[H3] accelerator setup skipped: {exc}", file=sys.stderr, flush=True)
-    # torch.js installs SageAttention 2 only where it has kernels (RTX 20 and newer);
+    # The install adds SageAttention 2 only where it has kernels (RTX 20 and newer);
     # ComfyUI exits at startup if the flag is passed without the package.
     if importlib.util.find_spec("sageattention") and "--use-sage-attention" not in sys.argv:
         sys.argv.append("--use-sage-attention")

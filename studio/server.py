@@ -2131,7 +2131,7 @@ async def _expand_brief_shots(brief: dict, model: str) -> dict:
     return validate_brief(brief)
 
 async def _announce_url_when_listening() -> None:
-    # Pinokio opens the UI the moment it sees this line; uvicorn binds only after
+    # The launcher opens the UI the moment it sees this line; uvicorn binds only after
     # startup() returns, so wait until the port actually accepts connections.
     for _ in range(1200):
         try:
@@ -2155,7 +2155,7 @@ async def startup():
     _acquire_single_instance()
     _ensure_dirs()
     slog.setup(LOGS)
-    # The bare http:// line is the first one Pinokio start.js captures with
+    # The bare http:// line is printed first so a launcher can capture the address
     # /(http:\/\/[0-9.:]+)/ — do NOT log COMFY_URL as http://… in this process.
     _announce_task = asyncio.create_task(_announce_url_when_listening(), name="h3-announce-url")
     slog.info(
@@ -2883,7 +2883,7 @@ async def generate(body: GenerateBody):
     if str(body.quality) not in QUALITY_SHORT_EDGE:
         raise HTTPException(400, "quality must be 352, 480, 608, 736, 768, or 1088 (aliases: 720, 1080)")
     if not await comfy.healthy():
-        raise HTTPException(503, "ComfyUI is not running — start it with Start in Pinokio")
+        raise HTTPException(503, "ComfyUI is not running — start ComfyUI first")
 
     lora_bits = _lora_fields(body)
     body.prompt = cinema.resolve_cinematic_viewpoint(body.prompt)
@@ -4452,7 +4452,7 @@ async def create_image_studio_reference(body: ImageStudioReferenceBody):
     if missing:
         raise _still_missing_error(missing)
     if not await comfy.healthy():
-        raise HTTPException(503, "ComfyUI is not running — start it with Start in Pinokio")
+        raise HTTPException(503, "ComfyUI is not running — start ComfyUI first")
     prompt = body.prompt.strip()
     seed = uuid.uuid4().int % (2**32)
     if body.source_image:
@@ -5478,7 +5478,7 @@ async def _queue_cinema_seamless(
     if not use_continuum and not detect_multishot_pack(COMFY_ROOT):
         raise HTTPException(
             400,
-            "H3 Multishot package is missing — Pinokio: Download Models → H3 Multishot, then Stop → Start",
+            "H3 Multishot package is missing — download H3 Multishot from Settings → Models, then restart",
         )
     if not parsed:
         raise HTTPException(400, "No script / shots")
@@ -6154,7 +6154,7 @@ def _still_missing(*, available_models=()) -> list[str]:
 
 def _still_missing_error(missing: list[str]) -> HTTPException:
     return HTTPException(503, "H3 ComfyUI image models are missing: " + ", ".join(missing)
-                         + ". Download H3-Image from Pinokio's Download Models menu.")
+                         + ". Download H3-Image from Settings → Models.")
 
 
 async def _queue_cinema_qwen_sheet_job(**kwargs) -> dict[str, Any]:
@@ -6360,7 +6360,7 @@ async def _require_sketch_models() -> None:
         raise HTTPException(503, {
             "code": "sketch.editMissing", "missing": missing,
             "message": ("Drawing a frame needs H3-Image, which was not found: " + ", ".join(missing)
-                        + ". Download H3-Image from Pinokio's Download Models menu."),
+                        + ". Download H3-Image from Settings → Models."),
         })
 
 
@@ -6389,7 +6389,7 @@ async def sketch_frame(body: SketchVideoBody):
         raise HTTPException(400, "quality must be 352, 480, 608, 736, 768, or 1088 (aliases: 720, 1080)")
     await _require_sketch_models()
     if not await comfy.healthy():
-        raise HTTPException(503, "ComfyUI is not running — start it with Start in Pinokio")
+        raise HTTPException(503, "ComfyUI is not running — start ComfyUI first")
     style = (body.sketch_style or "").strip()
     text = body.sketch_text.strip()
     video = body.model_dump(exclude={"sketch_name", "sketch_text", "sketch_style", "sketch_fidelity", "sketch_method"})
@@ -6486,7 +6486,7 @@ async def sketch_regenerate(job_id: str, body: SketchRegenerateBody):
     fidelity = body.sketch_fidelity or args.get("fidelity") or "balanced"
     await _require_sketch_models()
     if not await comfy.healthy():
-        raise HTTPException(503, "ComfyUI is not running — start it with Start in Pinokio")
+        raise HTTPException(503, "ComfyUI is not running — start ComfyUI first")
     new_args = _sketch_args(source=str(args.get("source") or ""), text=text, style=str(args.get("style") or ""),
                             fidelity=fidelity, aspect=str(args.get("aspect") or job.get("aspect") or "16:9"))
     async with _lock:
@@ -6524,7 +6524,7 @@ async def _run_sketch_frame(job: dict) -> None:
         missing = await _sketch_edit_missing()
         if missing:
             raise RuntimeError("H3-Image not found: " + ", ".join(missing)
-                               + " — download it from Pinokio's Download Models menu")
+                               + " — download it from Settings → Models")
         name = Path(str(args.get("source") or "")).name
         source = next((d / name for d in (REFS, COMFY_INPUT) if name and (d / name).is_file()), None)
         if source is None:

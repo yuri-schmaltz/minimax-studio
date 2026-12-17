@@ -79,7 +79,7 @@ class H3StudioHybridLora:
         import nodes
         loader = nodes.NODE_CLASS_MAPPINGS.get('H3PowerLoraStack')
         if loader is None:
-            raise RuntimeError('LightX2V Hybrid r48 needs ComfyUI-H3-PowerLoraStack. Run Update in Pinokio '
+            raise RuntimeError('LightX2V Hybrid r48 needs ComfyUI-H3-PowerLoraStack. Install it and restart ComfyUI '
                                '(it installs the loader), then restart ComfyUI; or pick another speed LoRA. See docs/hybrid-h3.md')
         patched, report = loader().apply(model=model, quantized_layers='auto', adaln_port='auto',
                                         lora_1={'on': True, 'lora': lora_name, 'strength': strength_model})

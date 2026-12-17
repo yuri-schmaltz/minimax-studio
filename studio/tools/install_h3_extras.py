@@ -28,7 +28,7 @@ def require_stopped():
         pass  # An HTTP response still proves a server is running.
     except urllib.error.URLError:
         return
-    raise RuntimeError('Finish the queue and stop Studio in Pinokio before installing Optional Film Tools. No render was cancelled.')
+    raise RuntimeError('Finish the queue and stop Studio before installing Optional Film Tools. No render was cancelled.')
 
 
 def verify(path, size, sha):

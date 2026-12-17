@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import unquote, urlparse
 
-# studio/ → launcher root → app/models/loras (Pinokio drive link)
+# studio/ → launcher root → app/models/loras
 STUDIO_ROOT = Path(__file__).resolve().parent.parent
 LORAS_DIR = STUDIO_ROOT.parent / "app" / "models" / "loras"
 

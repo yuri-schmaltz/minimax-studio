@@ -18,14 +18,14 @@ ALLOWED_EXT = {".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma"}
 def _ffmpeg() -> str:
     exe = shutil.which("ffmpeg")
     if not exe:
-        raise RuntimeError("ffmpeg not found (Pinokio PATH / conda)")
+        raise RuntimeError("ffmpeg not found on PATH")
     return exe
 
 
 def _ffprobe() -> str:
     exe = shutil.which("ffprobe")
     if not exe:
-        raise RuntimeError("ffprobe not found (Pinokio PATH / conda)")
+        raise RuntimeError("ffprobe not found on PATH")
     return exe
 
 

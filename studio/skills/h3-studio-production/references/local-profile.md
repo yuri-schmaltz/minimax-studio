@@ -4,9 +4,9 @@ Consolidated 2026-11-23. These are Erdin's project preferences and observed fail
 
 ## Discover the actual installation
 
-The working H3 Studio app has been `D:/pinokio/api/minimax-h3-studio.git`. The chat workspace `C:/Users/ERDIN/Documents/ChatGPT/minimax-h3-studio.git` is a different tree containing agent utilities, exported projects and experiments. Do not edit whichever happens to be cwd without checking the app process, git root and source files.
+The working H3 Studio app has been `D:/apps/minimax-h3-studio.git`. The chat workspace `C:/Users/ERDIN/Documents/ChatGPT/minimax-h3-studio.git` is a different tree containing agent utilities, exported projects and experiments. Do not edit whichever happens to be cwd without checking the app process, git root and source files.
 
-Recent ready URLs were Studio `http://127.0.0.1:42003` and ComfyUI `http://127.0.0.1:8188`; rediscover them from Pinokio/runtime logs. The resolved local pterm entrypoint was `D:/pinokio/bin/npm/pterm.cmd`. Use the available Pinokio skill for lifecycle. Read the selected repository's AGENTS instructions before code changes.
+Recent ready URLs were Studio `http://127.0.0.1:42003` and ComfyUI `http://127.0.0.1:8188`; rediscover them from the runtime logs. Use the available process tools for lifecycle. Read the selected repository's AGENTS instructions before code changes.
 
 ## Presets and limits
 

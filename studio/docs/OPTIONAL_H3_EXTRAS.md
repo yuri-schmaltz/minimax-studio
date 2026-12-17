@@ -2,7 +2,7 @@
 
 ## LightVAE Lite video decoder
 
-Requires ComfyUI **0.41.0 or later**. Run Pinokio's **Optional Film Tools**
+Requires ComfyUI **0.41.0 or later**. Run the **Optional Film Tools** installer
 after stopping Studio. It installs the pinned Kijai INT8 ConvRot LightVAE Lite
 checkpoint (about 1.04 GB), verifies its SHA-256, and installs ColorAnchor.
 Existing files and model selections are preserved.
@@ -32,7 +32,7 @@ is currently a separate ComfyUI workflow, not an automatic Studio toggle.
 
 ## Spectrum
 
-The launcher pins `7df883bb2361b7884ad789e97effd1dc37c8963a` (v0.2.30), the
+The install pins `7df883bb2361b7884ad789e97effd1dc37c8963a` (v0.2.30), the
 first revision that matches ComfyUI 0.45's grid-based PDD head. Update moves
 existing installs to this revision. Enabled settings
 are not proof that forecasts executed: measure a matching run and inspect
