@@ -52,6 +52,38 @@ ComfyUI virtual environment stays untouched.
 A suggested order for an agent: `h3_studio_status`, then `h3_autotune` if
 the user has not chosen settings, then `h3_generate`, then poll `h3_get_job`.
 
+## Token for non-local access
+
+By default the Studio answers only on `127.0.0.1` and no token exists. When the Studio is reachable from another machine — a shared port, a reverse proxy, Tailscale — set a token in the environment that starts the Studio:
+
+```bash
+H3_STUDIO_TOKEN=change-me python -m uvicorn server:app --host 0.0.0.0 --port 8787
+```
+
+With a token configured:
+
+- a request from the loopback interface is served as before;
+- any other request must send `Authorization: Bearer <token>`, or it gets `401`;
+- `X-Forwarded-For` is honoured, so a proxy running on the same machine does not make a remote visitor look local;
+- the page and its static files stay open, so a remote browser can load the interface; open `http://<host>:<port>/?token=<token>` once per tab and the interface attaches the token to its own API calls.
+
+The MCP server reads the same variable and sends the header automatically:
+
+```json
+{
+  "mcpServers": {
+    "h3-studio": {
+      "command": "python",
+      "args": ["-m", "lib.mcp_server"],
+      "cwd": "<path>/studio",
+      "env": {"H3_STUDIO_URL": "http://192.168.1.20:8787", "H3_STUDIO_TOKEN": "change-me"}
+    }
+  }
+}
+```
+
+`GET /api/agent-access/info` reports `token_required` so a client can tell which mode it is in. The token does not cover the `/ws/system` WebSocket.
+
 ## Behaviour
 
 - **Arguments are validated before anything runs.** A bad value returns a

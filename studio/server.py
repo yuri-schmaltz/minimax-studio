@@ -23,7 +23,7 @@ from typing import Any, Optional, Literal
 import httpx
 import psutil  # Moved from _acquire_single_instance for consistency
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
@@ -33,6 +33,7 @@ _director_progress: contextvars.ContextVar = contextvars.ContextVar(
 )
 
 from lib import h3_enhancements, continuum, video_labels, video_upscale, native_continuation, motion_long, face_crop
+from lib import access_token
 from lib import local_quality
 from lib import h3_acceleration, render_control, diagnostics
 from lib import motionbricks
@@ -770,6 +771,22 @@ def _voice_refs_from_hits(hits: list[dict[str, Any]]) -> list[str]:
 
 
 app = FastAPI(title="H3 Studio")
+
+
+@app.middleware("http")
+async def _agent_access_token(request, call_next):
+    """Require the optional Agent Access token from clients that are not local."""
+    token = access_token.configured_token()
+    if token:
+        host = access_token.client_host(
+            request.headers.get("x-forwarded-for"),
+            request.client.host if request.client else None,
+        )
+        if not access_token.allows(request.url.path, host, request.headers.get("authorization", ""), token):
+            return JSONResponse({"detail": "Agent Access token required"}, status_code=401)
+    return await call_next(request)
+
+
 comfy = ComfyClient(COMFY_URL)
 ollama = OllamaClient(OLLAMA_URL)
 llm = LlmRouter(LLM_SETTINGS_FILE, ollama=ollama)
@@ -11807,12 +11824,15 @@ async def agent_access_info():
     """How an AI agent connects to this Studio through MCP."""
     from lib import mcp_server
 
+    token_required = bool(access_token.configured_token())
     return {
         "server": {"name": mcp_server.SERVER_NAME, "version": mcp_server.SERVER_VERSION},
         "protocol_version": mcp_server.PROTOCOL_VERSION,
         "command": "python -m lib.mcp_server",
         "cwd": "studio",
         "env": {"H3_STUDIO_URL": f"http://127.0.0.1:{PORT}"},
+        "token_required": token_required,
+        "token_env": access_token.ENV,
         "tools": [
             {"name": tool["name"], "description": tool["description"]}
             for tool in mcp_server.TOOLS

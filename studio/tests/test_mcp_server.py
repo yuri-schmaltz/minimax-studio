@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import sys
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -204,12 +206,14 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        _Handler.last_headers = dict(self.headers)
         if self.path == "/api/health":
             self._reply({"studio": True, "comfy": True})
         else:
             self._reply({"detail": "nope"}, status=404)
 
     def do_POST(self):
+        _Handler.last_headers = dict(self.headers)
         length = int(self.headers.get("Content-Length") or 0)
         self.last_body = json.loads(self.rfile.read(length) or b"{}")
         self._reply({"id": "job-9", "echo": self.last_body})
@@ -253,6 +257,20 @@ class StudioClientHTTP(unittest.TestCase):
         response = call(server, "h3_generate", {"prompt": "a cat"})
         self.assertFalse(response["result"]["isError"])
         self.assertEqual(json.loads(tool_text(response))["id"], "job-9")
+
+    def test_no_authorization_header_without_a_token(self):
+        with patch.dict(os.environ, {}, clear=True):
+            mcp.StudioClient(self.url, timeout=10).request("GET", "/api/health")
+        self.assertNotIn("Authorization", _Handler.last_headers)
+
+    def test_configured_token_is_sent_as_a_bearer_header(self):
+        mcp.StudioClient(self.url, timeout=10, token="abc123").request("GET", "/api/health")
+        self.assertEqual(_Handler.last_headers.get("Authorization"), "Bearer abc123")
+
+    def test_token_can_come_from_the_environment(self):
+        with patch.dict(os.environ, {"H3_STUDIO_TOKEN": "  from-env  "}):
+            mcp.StudioClient(self.url, timeout=10).request("POST", "/api/generate", {"prompt": "x"})
+        self.assertEqual(_Handler.last_headers.get("Authorization"), "Bearer from-env")
 
 
 if __name__ == "__main__":

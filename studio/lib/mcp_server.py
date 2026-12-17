@@ -48,14 +48,17 @@ class StudioError(RuntimeError):
 class StudioClient:
     """Minimal JSON client for the Studio HTTP API."""
 
-    def __init__(self, base_url: str | None = None, timeout: float = REQUEST_TIMEOUT):
+    def __init__(self, base_url: str | None = None, timeout: float = REQUEST_TIMEOUT, token: str | None = None):
         self.base_url = (base_url or os.environ.get("H3_STUDIO_URL") or DEFAULT_STUDIO_URL).rstrip("/")
         self.timeout = timeout
+        self.token = (token if token is not None else os.environ.get("H3_STUDIO_TOKEN") or "").strip()
 
     def request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         url = f"{self.base_url}{path}"
         data = None
         headers = {"Accept": "application/json"}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
         if body is not None:
             data = json.dumps(body).encode("utf-8")
             headers["Content-Type"] = "application/json"
