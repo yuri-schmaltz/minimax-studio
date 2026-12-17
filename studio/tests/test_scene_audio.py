@@ -62,13 +62,33 @@ class SceneAudioTests(unittest.IsolatedAsyncioTestCase):
     def test_original_audio_is_padded_instead_of_shortening_video(self):
         with tempfile.TemporaryDirectory() as tmp:
             video = Path(tmp) / 'clip.mp4'; video.write_bytes(b'video')
+            commands = []
             def run(command, **kwargs):
-                self.assertIn('apad', command)
+                commands.append(command)
                 Path(command[-1]).write_bytes(b'with audio')
-                return type('Result', (), {'returncode': 0})()
-            with patch('lib.music._ffmpeg', return_value='ffmpeg'), patch('subprocess.run', side_effect=run):
+                return type('Result', (), {'returncode': 0, 'stderr': ''})()
+            with patch('lib.scene_audio._stream_duration', return_value=2.0), \
+                    patch('lib.music._ffmpeg', return_value='ffmpeg'), patch('subprocess.run', side_effect=run):
                 scene_audio.replace_audio(video, Path(tmp) / 'voice.wav')
             self.assertEqual(video.read_bytes(), b'with audio')
+            command = commands[0]
+            self.assertIn('apad', command)
+            # apad never ends on its own: the run must be bounded by the picture length.
+            self.assertIn('-t', command)
+            self.assertEqual(command[command.index('-t') + 1], '2.000')
+            self.assertNotIn('-shortest', command)
+            self.assertIn('-nostdin', command)
+
+    def test_padding_refuses_a_clip_without_a_readable_duration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / 'clip.mp4'; video.write_bytes(b'video')
+            with patch('lib.scene_audio._stream_duration', return_value=0.0), \
+                    patch('lib.music._ffmpeg', return_value='ffmpeg'), \
+                    patch('subprocess.run') as run:
+                with self.assertRaises(RuntimeError):
+                    scene_audio.replace_audio(video, Path(tmp) / 'voice.wav')
+            run.assert_not_called()
+            self.assertEqual(video.read_bytes(), b'video')
 
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg is required')
     def test_real_short_audio_keeps_video_duration_and_creates_audio_stream(self):

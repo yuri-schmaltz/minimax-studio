@@ -14,7 +14,10 @@ class SingleInstanceTest(unittest.TestCase):
             path = Path(folder) / "studio.instance.lock"
             owner = acquire(path)
             code = "from lib.single_instance import acquire; acquire(__import__('sys').argv[1])"
+            # The child needs the Studio folder on its import path, wherever pytest was started.
+            studio = str(Path(__file__).resolve().parents[1])
             env = dict(os.environ, STUDIO_PORT="42004")
+            env["PYTHONPATH"] = studio + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
             try:
                 blocked = subprocess.run([sys.executable, "-c", code, str(path)],
                                          env=env, capture_output=True)

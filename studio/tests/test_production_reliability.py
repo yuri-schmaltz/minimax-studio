@@ -39,14 +39,27 @@ class CancellationReliability(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(next_job['status'], 'queued')
 
     async def test_single_stop_completion_wins_during_engine_request(self):
-        current = {'id': 'current', 'status': 'running'}
-        async def finish():
+        current = {'id': 'current', 'status': 'running', 'prompt_id': 'p1'}
+        async def finish(*_args, **_kwargs):
             self.assertTrue(server._lock.locked())
             current['status'] = 'done'
-        with patch.object(server, '_lock', asyncio.Lock()), patch.object(server, '_jobs', [current]), patch.object(server, '_save_jobs'), patch.object(server.comfy, 'interrupt', side_effect=finish):
+        with patch.object(server, '_lock', asyncio.Lock()), patch.object(server, '_jobs', [current]), patch.object(server, '_save_jobs'), patch.object(server.comfy, 'cancel_prompt', side_effect=finish) as stop:
             result = await server.cancel_job('current')
+        stop.assert_awaited_once_with('p1')
+        # The engine finished while Stop was in flight: the response reports the
+        # completed job instead of overwriting it with a cancellation.
         self.assertEqual(result['status'], 'done')
-        self.assertNotIn('cancel_requested_at', current)
+        # Stop is recorded before the engine call, so the finished job keeps its
+        # provenance and is never silently reclassified later.
+        self.assertEqual(current['cancel_source'], 'job_stop')
+
+    async def test_stop_before_the_prompt_id_arrives_cancels_without_an_engine_call(self):
+        current = {'id': 'current', 'status': 'running'}
+        with patch.object(server, '_lock', asyncio.Lock()), patch.object(server, '_jobs', [current]), patch.object(server, '_save_jobs'), patch.object(server.comfy, 'cancel_prompt', new_callable=AsyncMock) as stop:
+            result = await server.cancel_job('current')
+        stop.assert_not_awaited()
+        self.assertEqual(result['status'], 'cancelled')
+        self.assertEqual(current['status'], 'cancelled')
 
     async def test_stop_without_active_studio_job_does_not_interrupt_engine(self):
         pending = {'id': 'pending', 'status': 'queued'}

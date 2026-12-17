@@ -70,7 +70,7 @@ class DirectorImageProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_qwen_sheet_enters_director_job_queue(self):
         with (
             patch.object(server, "_jobs", []),
-            patch.object(server.qwen_still, "missing_models", return_value=[]),
+            patch.object(server, "_still_missing", return_value=[]),
             patch.object(server, "_save_jobs"),
             patch.object(server, "_ensure_queue_loop"),
         ):
@@ -103,7 +103,8 @@ class DirectorImageProviderTests(unittest.IsolatedAsyncioTestCase):
             root = Path(tmp)
             (root / "image_studio_result.png").write_bytes(b"test-image")
 
-            def fake_graph(**kwargs):
+            def fake_still(builder, **kwargs):
+                self.assertEqual(builder, "build_graph")
                 self.assertIn("Empty LOCATION", kwargs["prompt"])
                 self.assertIn("EMPTY set only", kwargs["prompt"])
                 self.assertIn("person, human", kwargs["negative"])
@@ -112,8 +113,8 @@ class DirectorImageProviderTests(unittest.IsolatedAsyncioTestCase):
             with (
                 patch.object(server, "REFS", root),
                 patch.object(server, "COMFY_OUTPUT", root),
-                patch.object(server.qwen_still, "missing_models", return_value=[]),
-                patch.object(server.qwen_still, "build_graph", side_effect=fake_graph),
+                patch.object(server, "_still_missing", return_value=[]),
+                patch.object(server, "_build_still", side_effect=fake_still),
                 patch.object(server.comfy, "healthy", new_callable=AsyncMock, return_value=True),
                 patch.object(server.comfy, "queue_prompt", new_callable=AsyncMock, return_value="job-1"),
                 patch.object(server.comfy, "history", new_callable=AsyncMock, return_value={"job-1": {"outputs": {"70": {"images": [{"filename": "image_studio_result.png"}]}}}}),
@@ -140,7 +141,8 @@ class DirectorImageProviderTests(unittest.IsolatedAsyncioTestCase):
                 {"file": f"h3_sheet_old_{part}.png"} for part in ("portrait", "front", "back")
             ]}
 
-            def fake_graph(**kwargs):
+            def fake_still(builder, **kwargs):
+                self.assertEqual(builder, "build_graph")
                 self.assertEqual(kwargs["aspect"], "16:9")
                 self.assertIn("Unique ENTITY", kwargs["prompt"])
                 self.assertIn("Only a shadow", kwargs["prompt"])
@@ -154,8 +156,8 @@ class DirectorImageProviderTests(unittest.IsolatedAsyncioTestCase):
             with (
                 patch.object(server, "REFS", root),
                 patch.object(server, "COMFY_OUTPUT", root),
-                patch.object(server.qwen_still, "missing_models", return_value=[]),
-                patch.object(server.qwen_still, "build_graph", side_effect=fake_graph),
+                patch.object(server, "_still_missing", return_value=[]),
+                patch.object(server, "_build_still", side_effect=fake_still),
                 patch.object(server.comfy, "healthy", new_callable=AsyncMock, return_value=True),
                 patch.object(server.comfy, "queue_prompt", new_callable=AsyncMock, return_value="job-1"),
                 patch.object(server.comfy, "history", new_callable=AsyncMock, return_value={"job-1": {"outputs": {"70": {"images": [{"filename": "image_studio_result.png"}]}}}}),

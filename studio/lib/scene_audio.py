@@ -53,7 +53,7 @@ def attach_audio_fitted(video, source):
     audio_seconds = _stream_duration(source, "a:0")
     stretch = video_seconds > 0.05 and audio_seconds > 0.05 and abs(video_seconds - audio_seconds) > 1 / 24
     try:
-        command = [_ffmpeg(), "-y", "-i", str(video), "-i", str(source), "-map", "0:v:0"]
+        command = [_ffmpeg(), "-nostdin", "-y", "-i", str(video), "-i", str(source), "-map", "0:v:0"]
         if stretch:
             command += ["-filter_complex", f"[1:a]{atempo_chain(audio_seconds / video_seconds)}[a]", "-map", "[a]"]
         else:
@@ -78,7 +78,7 @@ def refit_embedded_audio(video):
         return False
     output = video.with_name(video.stem + "_refit.mp4")
     try:
-        command = [_ffmpeg(), "-y", "-i", str(video), "-filter_complex",
+        command = [_ffmpeg(), "-nostdin", "-y", "-i", str(video), "-filter_complex",
                    f"[0:a]{atempo_chain(audio_seconds / video_seconds)}[a]",
                    "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", str(output)]
         result = subprocess.run(command, capture_output=True, text=True)
@@ -91,14 +91,23 @@ def refit_embedded_audio(video):
 
 
 def replace_audio(video, source):
+    """Pad `source` with silence up to the picture length, keeping the video as it is.
+
+    `apad` never ends on its own, so the run is bounded with `-t` rather than
+    `-shortest`: that combination can leave ffmpeg running forever and the
+    clip would never finish.
+    """
     import subprocess
     from .music import _ffmpeg
     video = Path(video)
     output = video.with_name(video.stem + "_audio.mp4")
+    seconds = _stream_duration(video, "v:0")
+    if seconds <= 0.05:
+        raise RuntimeError("Audio attachment failed: the clip has no readable video duration")
     try:
-        result = subprocess.run([_ffmpeg(), "-y", "-i", str(video), "-i", str(source),
+        result = subprocess.run([_ffmpeg(), "-nostdin", "-y", "-i", str(video), "-i", str(source),
             "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
-            "-af", "apad", "-shortest", str(output)], capture_output=True, text=True)
+            "-af", "apad", "-t", f"{seconds:.3f}", str(output)], capture_output=True, text=True)
         if result.returncode or not output.is_file():
             raise RuntimeError("Audio attachment failed: " + result.stderr[-400:])
         output.replace(video)
