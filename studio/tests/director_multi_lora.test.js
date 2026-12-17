@@ -26,7 +26,9 @@ test('Director keeps five picks, disables the sixth and sends the full stack', (
   elements['view-cinema'] = {classList: {contains: () => false}};
   const context = vm.createContext({$: id => elements[id], state: {loraCatalog: catalog}, updateLoraHint() {}, loraWeight: spec => spec.id === "b" ? 0 : spec.strength, appliedLoraSpec: () => null});
   const start = source.indexOf('  function selectedLoraIds(');
-  const end = source.indexOf('  function collectGenerateKnobs()', start);
+  // Stop before the next top-level statement: the slice must not pick up
+  // unrelated modules that touch window or document.
+  const end = source.indexOf('  window.H3MusicProduction = {', start);
   vm.runInContext(source.slice(start, end), context);
   vm.runInContext('syncLoraSelection(["a", "b", "c", "d", "e"]);', context);
   assert.equal(elements['cinema-lora-check-list'].boxes[5].disabled, true);

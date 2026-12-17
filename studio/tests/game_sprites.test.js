@@ -148,7 +148,7 @@ test("the Game tab, panel, stage and results exist for every element the module 
   assert.match(html, /<div id="panel-workspace-game" class="game-panel hidden">/);
   assert.match(html, /class="mb-stage gs-stage hidden" id="gs-stage"/);
   assert.match(html, /id="prod-lane-game"/);
-  assert.match(html, /<script src="\/static\/game-sprites\.js\?v=\d+"><\/script>/);
+  assert.match(html, /<script src="\/static\/game-sprites\.js\?v=[\w.-]+"><\/script>/);
   const stage = html.slice(html.indexOf('id="player-stage"'), html.indexOf('class="player-actions"'));
   assert.ok(stage.includes('id="gs-stage"'), "sprite preview lives inside the player stage");
   const prompt = html.slice(html.indexOf('class="zone zone-prompt'), html.indexOf('class="zone zone-lora'));

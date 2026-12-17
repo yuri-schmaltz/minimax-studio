@@ -3,12 +3,14 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const source = fs.readFileSync('studio/static/app.js', 'utf8');
-const refresh = source.slice(source.indexOf('  async function refreshJobs()'), source.indexOf('  function numOr(', source.indexOf('  async function refreshJobs()')));
+const refresh = source.slice(source.indexOf('  async function refreshJobs('), source.indexOf('  function numOr(', source.indexOf('  async function refreshJobs(')));
 
 function fixture(status = 'done') {
   const card = {id:'ada', images:[]};
   const ctx = {
     card, loads:0, typing:false,
+    // Module-level state the polling function closes over.
+    jobsRefreshBusy:false, jobsRefreshWait:null,
     state:{jobStatusSnapshot:{sheet:status}},
     fetch:async()=>({json:async()=>({jobs:[{id:'sheet',status:'done',sheet_attached:true,sheet_asset_id:'ada',sheet_still_urls:['/api/refs/deleted.png']}]})}),
     loadCinema:async()=>{ctx.loads++;card.images=[];},
@@ -17,6 +19,9 @@ function fixture(status = 'done') {
     applySheetStillsFromJobs:()=>{card.images=[{file:'deleted.png'}];return true;},
     renderCinemaAssetCards(){}, renderJobs(){}, autoPlayNewestFinished(){},
     fillContinueSource(){},syncMergeToolbar(){},pollFilmPlan(){},
+    // Stubs for the rest of the polling cycle, which this test does not assert on.
+    noteMotionResults(){}, syncMotionResultBadge(){}, selectJob(){},
+    document:{dispatchEvent(){}}, CustomEvent:function(){return {};},
     $:()=>({classList:{contains:()=>true}}),
   };
   vm.createContext(ctx);vm.runInContext(refresh,ctx);return ctx;

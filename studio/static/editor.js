@@ -1,4 +1,9 @@
-/* H3 Studio timeline editor — project, timeline, inspector and export. */
+/* H3 Studio timeline editor — project, timeline, inspector and export.
+ *
+ * Static labels come from data-i18n attributes applied by i18n.js; everything
+ * rendered here goes through tr(), and the page repaints when the shared
+ * dictionary announces a language change.
+ */
 (() => {
   "use strict";
 
@@ -10,6 +15,17 @@
   };
 
   const $ = (id) => document.getElementById(id);
+
+  const tr = (key, fallback, vars) => {
+    let raw = fallback;
+    if (typeof window.t === "function") {
+      const value = window.t(key);
+      if (typeof value === "string" && value !== key) raw = value;
+    }
+    if (!vars) return raw;
+    return Object.entries(vars).reduce((text, [name, value]) => text.replace(`{${name}}`, value), raw);
+  };
+
   const status = (message, kind) => {
     const node = $("ed-status");
     node.textContent = message || "";
@@ -62,7 +78,7 @@
     });
     if (!state.projects.length) {
       const empty = document.createElement("li");
-      empty.textContent = "No projects yet.";
+      empty.textContent = tr("editor.noProjects", "No projects yet.");
       list.appendChild(empty);
     }
   }
@@ -81,13 +97,13 @@
       const addVideo = document.createElement("button");
       addVideo.type = "button";
       addVideo.className = "ed-btn";
-      addVideo.textContent = "+ Video";
+      addVideo.textContent = tr("editor.addVideo", "+ Video");
       addVideo.disabled = !state.project;
       addVideo.addEventListener("click", () => addClip(item.id));
       const addAudio = document.createElement("button");
       addAudio.type = "button";
       addAudio.className = "ed-btn";
-      addAudio.textContent = "+ Audio";
+      addAudio.textContent = tr("editor.addAudio", "+ Audio");
       addAudio.disabled = !state.project;
       addAudio.addEventListener("click", () => addAudioTrack(item.id));
       actions.append(addVideo, addAudio);
@@ -96,7 +112,7 @@
     });
     if (!state.media.length) {
       const empty = document.createElement("li");
-      empty.textContent = "No finished clips yet.";
+      empty.textContent = tr("editor.noMedia", "No finished clips yet.");
       list.appendChild(empty);
     }
   }
@@ -113,7 +129,7 @@
 
     renderTrack("ed-clips", project ? project.clips || [] : [], "clip", (clip) => ({
       label: clip.label,
-      meta: `${fmt(clip.in)}–${fmt(clip.out)}${clip.muted ? " · muted" : ""}`,
+      meta: `${fmt(clip.in)}–${fmt(clip.out)}${clip.muted ? " · " + tr("editor.muted", "Muted") : ""}`,
     }));
     renderTrack("ed-audio", project ? project.audio || [] : [], "audio", (item) => ({
       label: item.label,
@@ -154,19 +170,39 @@
     if (!items.length) {
       const empty = document.createElement("p");
       empty.className = "ed-hint";
-      empty.textContent = kind === "clip" ? "Add clips from the media list." : "Nothing here yet.";
+      empty.textContent = kind === "clip"
+        ? tr("editor.addClips", "Add clips from the media list.")
+        : tr("editor.nothingHere", "Nothing here yet.");
       node.appendChild(empty);
+    }
+  }
+
+  function paintPreviewHint(clip) {
+    const hint = $("ed-preview-hint");
+    if (!clip) hint.textContent = tr("editor.previewHint", "Select a clip to preview it.");
+    else if (!clip.job_id) hint.textContent = tr("editor.noPreview", "This clip has no gallery source to preview.");
+    else {
+      hint.textContent = tr("editor.previewing", "Previewing {label} ({range}).", {
+        label: clip.label,
+        range: `${fmt(clip.in)}–${fmt(clip.out)}`,
+      });
     }
   }
 
   function previewClip(clip) {
     const video = $("ed-video");
-    if (!clip || !clip.job_id) {
-      $("ed-preview-hint").textContent = "This clip has no gallery source to preview.";
-      return;
+    if (clip && clip.job_id) {
+      const url = `/api/gallery/${clip.job_id}/video`;
+      if (video.getAttribute("src") !== url) video.src = url;
     }
-    video.src = `/api/gallery/${clip.job_id}/video`;
-    $("ed-preview-hint").textContent = `Previewing ${clip.label} (${fmt(clip.in)}–${fmt(clip.out)}).`;
+    paintPreviewHint(clip);
+  }
+
+  function selectedClip() {
+    const project = state.project;
+    const selected = state.selected;
+    if (!project || !selected || selected.kind !== "clip") return null;
+    return (project.clips || []).find((clip) => clip.id === selected.id) || null;
   }
 
   // --------------------------------------------------------------- inspector
@@ -197,7 +233,7 @@
     if (!project || !selected) {
       const hint = document.createElement("p");
       hint.className = "ed-hint";
-      hint.textContent = "Select a clip, audio item or title.";
+      hint.textContent = tr("editor.selectItem", "Select a clip, audio item or title.");
       body.appendChild(hint);
       return;
     }
@@ -221,9 +257,9 @@
     end.addEventListener("change", () => patch(selected, selected.kind === "title" ? { duration: Number(end.value) } : { out: Number(end.value) }));
 
     body.append(
-      field(selected.kind === "title" ? "Text" : "Label", label),
-      field(selected.kind === "title" ? "Start (s)" : "Trim in (s)", start),
-      field(selected.kind === "title" ? "Duration (s)" : "Trim out (s)", end),
+      field(selected.kind === "title" ? tr("editor.text", "Text") : tr("editor.label", "Label"), label),
+      field(selected.kind === "title" ? tr("editor.startS", "Start (s)") : tr("editor.trimIn", "Trim in (s)"), start),
+      field(selected.kind === "title" ? tr("editor.durationS", "Duration (s)") : tr("editor.trimOut", "Trim out (s)"), end),
     );
 
     if (selected.kind !== "title") {
@@ -233,8 +269,7 @@
       muted.type = "checkbox";
       muted.checked = Boolean(item.muted);
       muted.addEventListener("change", () => patch(selected, { muted: muted.checked }));
-      const mutedField = field("Muted", muted);
-      body.append(field("Volume (0–2)", volume), mutedField);
+      body.append(field(tr("editor.volume", "Volume (0–2)"), volume), field(tr("editor.muted", "Muted"), muted));
     }
 
     const actions = document.createElement("div");
@@ -244,13 +279,13 @@
       const left = document.createElement("button");
       left.type = "button";
       left.className = "ed-btn";
-      left.textContent = "← Move left";
+      left.textContent = tr("editor.moveLeft", "← Move left");
       left.disabled = index <= 0;
       left.addEventListener("click", () => move(item.id, index - 1));
       const right = document.createElement("button");
       right.type = "button";
       right.className = "ed-btn";
-      right.textContent = "Move right →";
+      right.textContent = tr("editor.moveRight", "Move right →");
       right.disabled = index >= project.clips.length - 1;
       right.addEventListener("click", () => move(item.id, index + 1));
       actions.append(left, right);
@@ -258,7 +293,7 @@
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "ed-btn ed-btn-danger";
-    remove.textContent = "Remove";
+    remove.textContent = tr("editor.remove", "Remove");
     remove.addEventListener("click", () => removeSelected());
     actions.appendChild(remove);
     body.appendChild(actions);
@@ -289,6 +324,7 @@
       state.project = await api("GET", `/api/editor/projects/${id}`);
       state.selected = null;
       $("ed-video").removeAttribute("src");
+      paintPreviewHint(null);
       status("");
       renderTimeline();
       renderProjects();
@@ -304,7 +340,7 @@
       $("ed-new-name").value = "";
       await refreshProjects();
       await openProject(project.id);
-      status("Project created.", "ok");
+      status(tr("editor.created", "Project created."), "ok");
     } catch (error) {
       status(error.message, "error");
     }
@@ -315,7 +351,7 @@
     try {
       const payload = await api("POST", `/api/editor/projects/${state.project.id}/clips`, { job_id: jobId });
       applyProject(payload);
-      status("Clip added.", "ok");
+      status(tr("editor.clipAdded", "Clip added."), "ok");
     } catch (error) {
       status(error.message, "error");
     }
@@ -326,7 +362,7 @@
     try {
       const payload = await api("POST", `/api/editor/projects/${state.project.id}/audio`, { job_id: jobId, start: 0 });
       applyProject(payload);
-      status("Audio added.", "ok");
+      status(tr("editor.audioAdded", "Audio added."), "ok");
     } catch (error) {
       status(error.message, "error");
     }
@@ -343,7 +379,7 @@
     try {
       const payload = await api("PATCH", pathFor(selected.kind, selected.id), changes);
       applyProject(payload);
-      status("Saved.", "ok");
+      status(tr("editor.saved", "Saved."), "ok");
     } catch (error) {
       status(error.message, "error");
       renderTimeline();
@@ -365,7 +401,7 @@
       const payload = await api("DELETE", pathFor(state.selected.kind, state.selected.id));
       state.selected = null;
       applyProject(payload);
-      status("Removed.", "ok");
+      status(tr("editor.removed", "Removed."), "ok");
     } catch (error) {
       status(error.message, "error");
     }
@@ -381,7 +417,7 @@
       });
       $("ed-title-text").value = "";
       applyProject(payload);
-      status("Title added.", "ok");
+      status(tr("editor.titleAdded", "Title added."), "ok");
     } catch (error) {
       status(error.message, "error");
     }
@@ -400,14 +436,15 @@
 
   async function deleteProject() {
     if (!state.project) return;
-    if (!window.confirm(`Delete project "${state.project.name}"? Rendered clips are not touched.`)) return;
+    const question = tr("editor.confirmDelete", 'Delete project "{name}"? Rendered clips are not touched.', { name: state.project.name });
+    if (!window.confirm(question)) return;
     try {
       await api("DELETE", `/api/editor/projects/${state.project.id}`);
       state.project = null;
       state.selected = null;
       await refreshProjects();
       renderTimeline();
-      status("Project deleted.", "ok");
+      status(tr("editor.deleted", "Project deleted."), "ok");
     } catch (error) {
       status(error.message, "error");
     }
@@ -417,14 +454,17 @@
     if (!state.project) return;
     const button = $("ed-export");
     button.disabled = true;
-    status("Exporting… this can take a while for long timelines.");
+    status(tr("editor.exporting", "Exporting… this can take a while for long timelines."));
     try {
       const result = await api("POST", `/api/editor/projects/${state.project.id}/export`);
       const warnings = (result.warnings || []).join(" ");
-      status(`Export ready (${fmt(result.duration)}). ${warnings}`.trim(), warnings ? "error" : "ok");
+      status(
+        `${tr("editor.exportReady", "Export ready ({duration}).", { duration: fmt(result.duration) })} ${warnings}`.trim(),
+        warnings ? "error" : "ok",
+      );
       const link = document.createElement("a");
       link.href = result.url;
-      link.textContent = "Download MP4";
+      link.textContent = tr("editor.download", "Download MP4");
       link.className = "ed-btn";
       $("ed-status").append(" ", link);
     } catch (error) {
@@ -445,6 +485,20 @@
     $("ed-aspect").addEventListener("change", () => patchProject({ aspect: $("ed-aspect").value }));
     $("ed-quality").addEventListener("change", () => patchProject({ quality: Number($("ed-quality").value) }));
 
+    const lang = $("ed-lang");
+    if (typeof window.h3Lang === "function") lang.value = window.h3Lang();
+    lang.addEventListener("change", () => {
+      if (typeof window.setH3Lang === "function") window.setH3Lang(lang.value);
+    });
+    document.addEventListener("h3-lang", (event) => {
+      const next = event && event.detail && event.detail.lang;
+      if (next) lang.value = next;
+      renderTimeline();
+      renderProjects();
+      paintPreviewHint(selectedClip());
+    });
+
+    paintPreviewHint(null);
     renderTimeline();
     Promise.all([refreshProjects(), refreshMedia()])
       .then(() => {

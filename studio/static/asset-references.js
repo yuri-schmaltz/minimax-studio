@@ -85,6 +85,7 @@
             for (const b of saved.asset_bindings) {
               if (typeof b.asset_id !== 'string') continue;
               if (b.view_pref) prefs.set(b.asset_id, b.view_pref);
+              else if (Array.isArray(b.files) && b.files.length) prefs.set(b.asset_id, 'manual');
               if (Array.isArray(b.files) && b.files.length) selected.set(b.asset_id, new Set(b.files.filter(f=>typeof f==='string')));
               else if (b.view_pref && b.view_pref !== 'manual') selected.set(b.asset_id, new Set());
             }

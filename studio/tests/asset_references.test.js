@@ -21,7 +21,7 @@ test('Scene selections send exact owner and files; clearing is explicit',async()
   const {picker,events}=await setup();
   assert.equal(JSON.stringify(picker.payload().asset_bindings),'[]');
   events.change({target:{dataset:{owner:'car',file:'rear.png'},checked:true}});
-  assert.equal(JSON.stringify(picker.payload().asset_bindings),'[{"asset_id":"car","files":["rear.png"]}]');
+  assert.equal(JSON.stringify(picker.payload().asset_bindings),'[{"asset_id":"car","view_pref":"manual","files":["rear.png"]}]');
   events.change({target:{dataset:{owner:'car',file:'rear.png'},checked:false}});
   assert.equal(JSON.stringify(picker.payload().asset_bindings),'[]');
   await events.click({target:{dataset:{action:'auto'}}});

@@ -2,12 +2,23 @@
  *
  * Self-contained on purpose: it adds two floating buttons and one modal,
  * and never touches the existing Studio scripts, so a change here cannot
- * break the Scene, Director or Music workspaces.
+ * break the Scene, Director or Music workspaces. Text comes from the shared
+ * i18n dictionary, with an English fallback when a key is missing.
  */
 (() => {
   "use strict";
 
-  const state = { goal: "balanced", mode: "t2v", recommendation: null };
+  const state = { goal: "balanced", mode: "t2v", recommendation: null, open: null };
+
+  const tr = (key, fallback, vars) => {
+    let raw = fallback;
+    if (typeof window.t === "function") {
+      const value = window.t(key);
+      if (typeof value === "string" && value !== key) raw = value;
+    }
+    if (!vars) return raw;
+    return Object.entries(vars).reduce((text, [name, value]) => text.replace(`{${name}}`, value), raw);
+  };
 
   const el = (tag, props = {}, children = []) => {
     const node = document.createElement(tag);
@@ -36,10 +47,18 @@
 
   let backdrop;
   let body;
+  let autoTuneButton;
+  let agentButton;
 
   function openModal(title) {
     body.innerHTML = "";
-    body.appendChild(el("button", { class: "h3x-close", type: "button", text: "✕", onclick: closeModal }));
+    body.appendChild(el("button", {
+      class: "h3x-close",
+      type: "button",
+      text: "✕",
+      title: tr("panel.close", "Close"),
+      onclick: closeModal,
+    }));
     body.appendChild(el("h2", { text: title }));
     backdrop.hidden = false;
   }
@@ -47,6 +66,7 @@
   function closeModal() {
     backdrop.hidden = true;
     body.innerHTML = "";
+    state.open = null;
   }
 
   // ------------------------------------------------------------- scene form
@@ -85,20 +105,17 @@
     state.recommendation = recommendation;
     const settings = recommendation.settings || {};
     const hardware = recommendation.hardware || {};
+    const notDetected = tr("autotune.notDetected", "not detected");
     const list = el("ul");
     list.append(
-      el("li", { text: `GPU: ${hardware.gpu_name || "not detected"}` }),
-      el("li", { text: `VRAM: ${hardware.vram_total_gb ?? "?"} GB · RAM: ${hardware.ram_total_gb ?? "?"} GB` }),
-      el("li", { text: `Tier: ${recommendation.tier} · goal: ${recommendation.goal}` }),
+      el("li", { text: `${tr("autotune.gpu", "GPU")}: ${hardware.gpu_name || notDetected}` }),
+      el("li", { text: `${tr("autotune.vram", "VRAM")}: ${hardware.vram_total_gb ?? "?"} GB · ${tr("autotune.ram", "RAM")}: ${hardware.ram_total_gb ?? "?"} GB` }),
+      el("li", { text: `${tr("autotune.tier", "Tier")}: ${recommendation.tier} · ${tr("autotune.goal", "Goal")}: ${recommendation.goal}` }),
     );
-
-    const settingsBox = el("pre", {
-      text: JSON.stringify(settings, null, 2),
-    });
 
     body.append(
       el("div", { class: "h3x-row" }, [list]),
-      settingsBox,
+      el("pre", { text: JSON.stringify(settings, null, 2) }),
     );
 
     (recommendation.warnings || []).forEach((warning) => {
@@ -112,12 +129,12 @@
     const apply = el("button", {
       class: "h3x-primary",
       type: "button",
-      text: "Apply to Scene",
+      text: tr("autotune.apply", "Apply to Scene"),
       onclick: () => {
         const applied = applyToScene(settings);
         status.textContent = applied.length
-          ? `Applied: ${applied.join(", ")}.`
-          : "Scene controls were not found on this page; copy the values manually.";
+          ? tr("autotune.applied", "Applied: {fields}", { fields: applied.join(", ") })
+          : tr("autotune.applyMissing", "Scene controls were not found on this page; copy the values manually.");
       },
     });
     body.append(el("div", { class: "h3x-row" }, [apply, status]));
@@ -128,12 +145,16 @@
       const recommendation = await api("POST", "/api/autotune/recommend", { goal: state.goal, mode: state.mode });
       renderRecommendation(recommendation);
     } catch (error) {
-      body.appendChild(el("p", { class: "h3x-warn", text: `Auto-Tune failed: ${error.message}` }));
+      body.appendChild(el("p", {
+        class: "h3x-warn",
+        text: tr("autotune.failed", "Auto-Tune failed: {error}", { error: error.message }),
+      }));
     }
   }
 
   function openAutoTune() {
-    openModal("Auto-Tune");
+    state.open = openAutoTune;
+    openModal(tr("autotune.title", "Auto-Tune"));
     const goal = el("select");
     ["draft", "balanced", "quality"].forEach((value) => {
       const option = el("option", { value, text: value });
@@ -151,36 +172,44 @@
     mode.addEventListener("change", () => { state.mode = mode.value; loadRecommendation(); });
 
     body.appendChild(el("div", { class: "h3x-row" }, [
-      el("label", { text: "Goal" }), goal,
-      el("label", { text: "Mode" }), mode,
+      el("label", { text: tr("autotune.goal", "Goal") }), goal,
+      el("label", { text: tr("autotune.mode", "Mode") }), mode,
     ]));
-    body.appendChild(el("p", { text: "Reading this machine…" }));
+    body.appendChild(el("p", { text: tr("autotune.reading", "Reading this machine…") }));
     loadRecommendation();
   }
 
   // ------------------------------------------------------------ agent access
 
   async function openAgentAccess() {
-    openModal("Agent Access (MCP)");
-    body.appendChild(el("p", { text: "Loading…" }));
+    state.open = openAgentAccess;
+    openModal(tr("agent.title", "Agent Access (MCP)"));
+    body.appendChild(el("p", { text: tr("agent.loading", "Loading…") }));
     try {
       const info = await api("GET", "/api/agent-access/info");
-      body.innerHTML = "";
-      body.appendChild(el("button", { class: "h3x-close", type: "button", text: "✕", onclick: closeModal }));
-      body.appendChild(el("h2", { text: "Agent Access (MCP)" }));
-      body.appendChild(el("p", { text: "An AI agent can drive this Studio through a local MCP server. Start it from the studio folder:" }));
+      openModal(tr("agent.title", "Agent Access (MCP)"));
+      body.appendChild(el("p", { text: tr("agent.intro", "An AI agent can drive this Studio through a local MCP server. Start it from the studio folder:") }));
       body.appendChild(el("pre", { text: `${info.command}\n# H3_STUDIO_URL=${(info.env || {}).H3_STUDIO_URL || ""}` }));
       const list = el("ul");
       (info.tools || []).forEach((tool) => {
         list.appendChild(el("li", { text: `${tool.name} — ${tool.description}` }));
       });
-      body.append(el("p", { text: `Protocol ${info.protocol_version}. Available tools:` }), list);
+      body.append(
+        el("p", { text: tr("agent.protocol", "Protocol {version}. Available tools:", { version: info.protocol_version }) }),
+        list,
+      );
     } catch (error) {
-      body.innerHTML = "";
-      body.appendChild(el("button", { class: "h3x-close", type: "button", text: "✕", onclick: closeModal }));
-      body.appendChild(el("h2", { text: "Agent Access (MCP)" }));
-      body.appendChild(el("p", { class: "h3x-warn", text: `Could not read the MCP information: ${error.message}` }));
+      openModal(tr("agent.title", "Agent Access (MCP)"));
+      body.appendChild(el("p", {
+        class: "h3x-warn",
+        text: tr("agent.failed", "Could not read the MCP information: {error}", { error: error.message }),
+      }));
     }
+  }
+
+  function paintButtons() {
+    autoTuneButton.textContent = tr("autotune.button", "Auto-Tune");
+    agentButton.textContent = tr("agent.button", "Agent Access");
   }
 
   function init() {
@@ -190,11 +219,16 @@
     backdrop.addEventListener("click", (event) => { if (event.target === backdrop) closeModal(); });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !backdrop.hidden) closeModal(); });
 
-    const fab = el("div", { class: "h3x-fab" }, [
-      el("button", { type: "button", text: "Auto-Tune", onclick: openAutoTune }),
-      el("button", { type: "button", text: "Agent Access", onclick: openAgentAccess }),
-    ]);
-    document.body.append(backdrop, fab);
+    autoTuneButton = el("button", { type: "button", text: "Auto-Tune", onclick: openAutoTune });
+    agentButton = el("button", { type: "button", text: "Agent Access", onclick: openAgentAccess });
+    paintButtons();
+    document.body.append(backdrop, el("div", { class: "h3x-fab" }, [autoTuneButton, agentButton]));
+
+    // The shared dictionary announces language changes; repaint what we own.
+    document.addEventListener("h3-lang", () => {
+      paintButtons();
+      if (state.open) state.open();
+    });
   }
 
   window.H3AutoTune = { open: openAutoTune, agentAccess: openAgentAccess, applyToScene };

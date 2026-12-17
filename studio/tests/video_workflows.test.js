@@ -19,7 +19,7 @@ async function setup() {
     };
   }
   elements.set('video-workflow-controls', element());
-  const window = {h3Lang:()=> 'en'};
+  const window = {h3Lang:()=> 'en', addEventListener:()=>{}};
   vm.runInNewContext(source, {window, document:{
     getElementById:id=>elements.get(id) || null,
     querySelector:()=>null,

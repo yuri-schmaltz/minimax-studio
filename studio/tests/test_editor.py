@@ -36,6 +36,8 @@ def make_video(path: Path, seconds: float, *, audio: bool = True, size: str = "3
 
 class EditorTestCase(unittest.TestCase):
     def setUp(self):
+        if not FFMPEG:
+            self.skipTest("ffmpeg is required to build the test media")
         self.tmp = tempfile.TemporaryDirectory()
         self.data = Path(self.tmp.name) / "data"
         (self.data / "clips").mkdir(parents=True)
