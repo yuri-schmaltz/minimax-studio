@@ -2,6 +2,22 @@
 (() => {
   const I18N = {
     en: {
+      "adv.title": "Advanced",
+      "adv.open": "Advanced",
+      "adv.close": "Close",
+      "adv.loraActive": "LoRA active",
+      "adv.loraCount": "{n} LoRAs",
+      "adv.loraNone": "No LoRA",
+      "prod.stripTitle": "Queue",
+      "prod.expand": "Expand",
+      "prod.collapse": "Collapse",
+      "player.emptyHint": "Write a prompt and press Generate — the video shows up here.",
+      "rail.aria": "Tools",
+      "rail.gallery": "Gallery",
+      "rail.queue": "Queue",
+      "rail.lora": "LoRA",
+      "rail.advanced": "Advanced",
+      "rail.guide": "Guide",
       "autotune.button": "Auto-Tune",
       "autotune.title": "Auto-Tune",
       "autotune.goal": "Goal",

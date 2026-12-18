@@ -17,7 +17,7 @@
     })();
   </script>
   <script src="/static/agent-token.js?v=1"></script>
-  <link rel="stylesheet" href="/static/app.css?v=lang1" />
+  <link rel="stylesheet" href="/static/app.css?v=foco7" />
   <link rel="stylesheet" href="/static/chrome-fit.css?v=cinema112" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Instrument+Serif:ital@0;1&family=Nunito:wght@400;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
@@ -42,8 +42,9 @@
       <button type="button" id="btn-gallery" class="menu-btn" title="Üretilen videolar">Galeri</button>
       <a id="btn-editor-link" class="menu-btn" href="/editor" data-i18n="editor.link" data-i18n-title="editor.linkTitle">Editör</a>
       <button type="button" id="ws-prompts" class="menu-btn" aria-haspopup="dialog" aria-controls="view-prompt-library" data-pl="title">Prompt Kütüphanesi</button>
-      <button type="button" class="menu-btn sys-toggle" id="sys-toggle" aria-expanded="false" aria-controls="sys-drawer-panel">
+      <button type="button" class="menu-btn sys-toggle" id="sys-toggle" aria-expanded="false" aria-controls="sys-drawer-panel" aria-label="System performance" data-i18n-aria-label="sys.title">
         <span data-i18n="sys.title">Sistem performansı</span>
+        <span class="sys-inline" id="sys-inline" aria-hidden="true"></span>
       </button>
       <button type="button" id="btn-settings" class="menu-btn">Ayarlar</button>
       <button type="button" id="btn-support" class="menu-btn support-rainbow-btn" title="Sponsor / sorun bildir">Destek</button>
@@ -186,19 +187,6 @@
             <button type="button" data-q="1088" class="chip warn">1088p</button>
           </div>
           <div class="muted" id="quality-hint">1280×736 · H3 (×32)</div>
-          <label id="scene-post-label">Kare hızı</label>
-          <label class="cinema-seamless-switch fps-switch" title="48 fps: RIFE ile ara kareler eklenir, süre değişmez" data-i18n-title="fps.title">
-            <span class="fps-24">24 fps</span>
-            <input type="checkbox" class="fps-toggle" />
-            <span class="cinema-ios-track" aria-hidden="true"><span></span></span>
-            <span class="fps-48">48 fps</span>
-          </label>
-          <label title="Yeşil veya mavi perde: mekân yerine düz, ayrılabilir arka plan" data-i18n="backdrop.label" data-i18n-title="backdrop.title">Arka plan</label>
-          <div class="chips backdrop-chips" role="group" aria-label="Arka plan" data-i18n-aria-label="backdrop.label">
-            <button type="button" class="chip on" data-backdrop="" data-i18n="backdrop.off">Kapalı</button>
-            <button type="button" class="chip" data-backdrop="green" data-i18n="backdrop.green">Yeşil perde</button>
-            <button type="button" class="chip" data-backdrop="blue" data-i18n="backdrop.blue">Mavi perde</button>
-          </div>
         </div>
 
         <div id="panel-mode-ref" class="hidden">
@@ -398,16 +386,6 @@
             <img id="continue-thumb" alt="son kare" />
           </div>
         </div>
-        <div class="scene-generation-settings">
-        <label><span id="ayar-seed-label">Seed</span> <input type="number" id="seed" value="-1" /> <small id="ayar-seed-rand">(-1 = random)</small></label>
-        <label><span id="ayar-steps-label">Adım</span> <input type="number" id="steps" value="20" min="1" max="50" /></label>
-        <label id="ayar-speed-label">Hız</label>
-        <div class="chips wrap" id="speed-chips" role="group" aria-label="Hız" data-i18n-aria-label="ui.speed-chips.aria-label">
-          <button type="button" class="chip" id="btn-fast-preset" data-speed="draft" title="5sn · 480p · 6 adım · Pika Flex · tüm hızlandırmalar" data-i18n-title="ui.btn-fast-preset.title">Taslak</button>
-          <button type="button" class="chip" id="btn-speed-quick" data-speed="quick" title="5sn · 736p · 6 adım · Pika Flex · tüm hızlandırmalar" data-i18n-title="ui.btn-speed-quick.title">Orta</button>
-          <button type="button" class="chip" id="btn-speed-quality" data-speed="quality" data-i18n="ayar.qualityPreset" title="1088p · 18 adım · LoRA yok · tüm hızlandırmalar" data-i18n-title="ui.btn-speed-quality.title">Kalite</button>
-        </div>
-        </div>
         <details class="scene-audio-card" id="scene-audio-card">
           <summary id="scene-audio-title">Add audio to this clip</summary>
           <p class="muted mode-hint" id="scene-audio-purpose">Upload a recording to guide generated sound or add it to the finished video.</p>
@@ -501,6 +479,10 @@
           <button type="button" class="cta gs-generate" id="gs-generate" data-i18n="game.generate">Animasyonları kuyruğa ekle</button>
           <p class="muted gs-small" id="gs-generate-hint"></p>
         </div>
+        <button type="button" class="adv-toggle" id="btn-adv-open" aria-controls="adv-drawer" aria-expanded="false">
+          <span class="adv-toggle-label" data-i18n="adv.open">Advanced</span>
+          <span class="adv-toggle-state" id="adv-summary"></span>
+        </button>
     </section>
 
     <section class="zone zone-player panel player">
@@ -522,6 +504,7 @@
         </div>
         <button type="button" class="player-nav player-nav-prev hidden" id="btn-player-prev" title="Önceki video" aria-label="Önceki video" data-i18n-title="ui.btn-player-prev.title" data-i18n-aria-label="ui.btn-player-prev.aria-label">›</button>
         <div class="player-empty muted" id="player-empty">Henüz video yok</div>
+        <div class="player-empty-hint muted" id="player-empty-hint" data-i18n="player.emptyHint">Write a prompt and press Generate — the video shows up here.</div>
         <div class="mv-empty mv-result-empty" id="mv-result-empty">
           <strong data-i18n="motion.resultEmptyTitle">Henüz sonuç yok</strong>
           <span id="mv-result-empty-body"></span>
@@ -711,6 +694,31 @@
       </div>
     </section>
 
+    <nav class="zone zone-rail" id="adv-rail" aria-label="Tools" data-i18n-aria-label="rail.aria">
+      <button type="button" class="rail-btn" id="rail-gallery" data-i18n-title="rail.gallery" title="Gallery" aria-label="Gallery">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
+      </button>
+      <button type="button" class="rail-btn" id="rail-queue" data-i18n-title="rail.queue" title="Queue" aria-label="Queue">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+      <button type="button" class="rail-btn" id="rail-lora" data-i18n-title="rail.lora" title="LoRA" aria-label="LoRA">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+      </button>
+      <button type="button" class="rail-btn" id="rail-adv" data-i18n-title="rail.advanced" title="Advanced" aria-label="Advanced">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+      </button>
+      <span class="rail-spacer"></span>
+      <button type="button" class="rail-btn" id="rail-guide" data-i18n-title="rail.guide" title="Guide" aria-label="Guide">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>
+      </button>
+    </nav>
+
+    <div class="zone zone-adv" id="adv-drawer" aria-hidden="true">
+      <div class="adv-head">
+        <h2 data-i18n="adv.title">Advanced</h2>
+        <button type="button" class="btn-ghost adv-close" id="btn-adv-close" data-i18n-title="adv.close" title="Close" aria-label="Close">×</button>
+      </div>
+      <div class="adv-body">
     <section class="zone zone-lora panel">
       <h2>LoRA</h2>
       <div class="drawer-body">
@@ -742,6 +750,16 @@
         <section id="scene-appearance-settings"></section>
 
         <p class="muted mode-hint" id="speed-hint">Süre ve çözünürlük süreyi en çok keser. Hız LoRA’sı seçildiğinde adım ve sampler ayarları otomatik uygulanır.</p>
+        <div class="scene-generation-settings">
+          <label><span id="ayar-seed-label">Seed</span> <input type="number" id="seed" value="-1" /> <small id="ayar-seed-rand">(-1 = random)</small></label>
+          <label><span id="ayar-steps-label">Adım</span> <input type="number" id="steps" value="20" min="1" max="50" /></label>
+          <label id="ayar-speed-label">Hız</label>
+          <div class="chips wrap" id="speed-chips" role="group" aria-label="Hız" data-i18n-aria-label="ui.speed-chips.aria-label">
+            <button type="button" class="chip" id="btn-fast-preset" data-speed="draft" title="5sn · 480p · 6 adım · Pika Flex · tüm hızlandırmalar" data-i18n-title="ui.btn-fast-preset.title">Taslak</button>
+            <button type="button" class="chip" id="btn-speed-quick" data-speed="quick" title="5sn · 736p · 6 adım · Pika Flex · tüm hızlandırmalar" data-i18n-title="ui.btn-speed-quick.title">Orta</button>
+            <button type="button" class="chip" id="btn-speed-quality" data-speed="quality" data-i18n="ayar.qualityPreset" title="1088p · 18 adım · LoRA yok · tüm hızlandırmalar" data-i18n-title="ui.btn-speed-quality.title">Kalite</button>
+          </div>
+        </div>
         <label><span id="ayar-sampler-label">Sampler</span>
           <select id="sampler">
             <option value="res_multistep">res_multistep</option>
@@ -754,12 +772,38 @@
           <select id="scheduler"><option>simple</option></select>
         </label>
 
+        <div class="adv-post">
+          <label id="scene-post-label">Kare hızı</label>
+          <label class="cinema-seamless-switch fps-switch" title="48 fps: RIFE ile ara kareler eklenir, süre değişmez" data-i18n-title="fps.title">
+            <span class="fps-24">24 fps</span>
+            <input type="checkbox" class="fps-toggle" />
+            <span class="cinema-ios-track" aria-hidden="true"><span></span></span>
+            <span class="fps-48">48 fps</span>
+          </label>
+          <label title="Yeşil veya mavi perde: mekân yerine düz, ayrılabilir arka plan" data-i18n="backdrop.label" data-i18n-title="backdrop.title">Arka plan</label>
+          <div class="chips backdrop-chips" role="group" aria-label="Arka plan" data-i18n-aria-label="backdrop.label">
+            <button type="button" class="chip on" data-backdrop="" data-i18n="backdrop.off">Kapalı</button>
+            <button type="button" class="chip" data-backdrop="green" data-i18n="backdrop.green">Yeşil perde</button>
+            <button type="button" class="chip" data-backdrop="blue" data-i18n="backdrop.blue">Mavi perde</button>
+          </div>
+        </div>
+
       </div>
     </section>
+      </div>
+    </div>
 
     <section class="zone zone-prod panel drawer-production">
       <h2>Üretim listesi</h2>
-      <div class="drawer-body drawer-body-production">
+      <div class="prod-strip" id="prod-strip">
+        <strong class="prod-strip-title" data-i18n="prod.stripTitle">Queue</strong>
+        <span class="prod-strip-count" id="prod-strip-count">0</span>
+        <span class="progress prod-strip-progress" id="prod-strip-progress" hidden><i id="prod-strip-fill"></i></span>
+        <span class="prod-strip-state muted" id="prod-strip-state"></span>
+        <span class="grow"></span>
+        <button type="button" class="btn-ghost prod-strip-toggle" id="btn-prod-toggle" aria-expanded="false" aria-controls="prod-body" data-i18n="prod.expand">Expand</button>
+      </div>
+      <div class="drawer-body drawer-body-production" id="prod-body">
         <div class="chips prod-lane-tabs" id="prod-lane-tabs" role="tablist" aria-label="Üretim sekmesi" data-i18n-aria-label="ui.prod-lane-tabs.aria-label">
           <button type="button" class="chip on" data-lane="scene" id="prod-lane-scene">Sahne</button>
           <button type="button" class="chip" data-lane="director" id="prod-lane-director">Direktör</button>
@@ -2033,7 +2077,7 @@
     </div>
   </div>
 
-  <script src="/static/i18n.js?v=cineangle5" charset="utf-8"></script>
+  <script src="/static/i18n.js?v=foco1" charset="utf-8"></script>
   <script src="/static/film-workspace.js?v=takes1" charset="utf-8"></script>
   <script src="/static/plan-review.js?v=1" charset="utf-8"></script>
   <script src="/static/media-trim.js?v=2" charset="utf-8"></script>
@@ -2063,5 +2107,6 @@
   <script src="/static/scene-selectors.js?v=9"></script>
   <script src="/static/scene-settings.js?v=3"></script>
   <script src="/static/autotune.js?v=2"></script>
+  <script src="/static/layout-focus.js?v=2"></script>
 </body>
 </html>

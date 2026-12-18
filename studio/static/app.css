@@ -6079,3 +6079,155 @@ body:not(.ws-director) #lora-hint { display: none !important; }
 }
 .model-state.installed { background: #263e38; color: #b5ebcf; }
 .model-state.selected { background: #253e61; color: #c5ddff; }
+
+/* =====================================================================
+   Layout "Foco" (Proposta A): plano do vídeo | player + prompt + fila | rail
+   - coluna direita vira rail de ícones (52px) que abre a gaveta "Avançado"
+   - prompt e fila ficam na mesma coluna do player
+   - ações de pós só aparecem quando existe vídeo
+   ===================================================================== */
+body:not(.ws-director) .workspace {
+  overflow-y: auto;
+  grid-template-columns: minmax(280px, 348px) minmax(0, 1fr) 52px;
+  grid-template-rows: minmax(160px, 1fr) auto auto;
+  grid-template-areas:
+    "scene player adv"
+    "scene prompt adv"
+    "scene prod   adv";
+}
+body:not(.ws-director) .workspace.adv-open {
+  grid-template-columns: minmax(280px, 348px) minmax(0, 1fr) minmax(280px, 340px);
+}
+
+/* --- rail de ícones --- */
+.zone-rail {
+  grid-area: adv;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.rail-btn {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.rail-btn:hover { color: var(--text); border-color: var(--border); background: var(--bg-elevated); }
+.rail-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rail-spacer { flex: 1 1 auto; }
+body.ws-director .zone-rail,
+body:not(.ws-director) .workspace.adv-open .zone-rail { display: none; }
+
+/* --- gaveta "Avançado" --- */
+.zone-adv {
+  grid-area: adv;
+  contain: size;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+body:not(.ws-director) .workspace.adv-open .zone-adv { display: flex; }
+body.ws-director .zone-adv { display: none !important; }
+.adv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; }
+.adv-head h2 { margin: 0; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.adv-close { min-width: 30px; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 1rem; line-height: 1; }
+.adv-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+.zone-adv .zone { position: static; grid-area: auto; min-height: 0; height: auto; max-height: none; overflow: visible; flex: 0 0 auto; }
+.zone-adv .zone > .drawer-body { flex: 0 0 auto; overflow: visible; min-height: 0; }
+.zone-adv .zone-lora .lora-prod-pick { flex: 0 0 auto; display: flex; flex-direction: column; }
+.zone-adv .zone-lora #lora-check-list { flex: 0 0 auto; max-height: 180px; overflow-y: auto; }
+.zone-adv .zone-ayar #scene-appearance-settings { display: none; }
+.zone-adv .zone-ayar .drawer-body { gap: 6px; }
+.zone-adv .scene-generation-settings { margin: 6px 0 2px; }
+.zone-adv .scene-generation-settings > label { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 0; }
+.zone-adv .scene-generation-settings > label > span { display: block; line-height: 18px; }
+.adv-post { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); }
+.adv-post > label { margin: 0; }
+
+/* --- botão "Avançado" no fim da coluna Cena --- */
+.adv-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: 12px 0 2px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.adv-toggle:hover { border-color: var(--accent); }
+.adv-toggle-state { color: var(--text-muted); font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-toggle[aria-expanded="true"] { border-color: var(--accent); }
+
+/* --- prompt mais largo, na coluna do player --- */
+body:not(.ws-director) .zone-prompt { gap: 8px; }
+body:not(.ws-director) .zone-prompt #prompt { min-height: 76px; }
+
+/* --- ações de pós só quando existe vídeo --- */
+body:not(.ws-director) .zone-player .player-stage:not(.has-video) ~ .player-actions { display: none; }
+.player-empty-hint { display: none; position: absolute; left: 0; right: 0; top: calc(50% + 22px); text-align: center; font-size: .78rem; padding: 0 16px; pointer-events: none; }
+.player-stage:not(.has-video) .player-empty-hint { display: block; }
+body:is(.ws-motion, .ws-game) .player-stage > .player-empty-hint { display: none !important; }
+
+/* --- fila como faixa --- */
+body:not(.ws-director) .zone-prod { padding: 8px 10px; gap: 6px; }
+body:not(.ws-director) .zone-prod > h2 { display: none; }
+.prod-strip { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.prod-strip-title { font-size: .8rem; }
+.prod-strip-count {
+  min-width: 22px; padding: 1px 7px; border-radius: 999px; text-align: center;
+  border: 1px solid var(--border); color: var(--text-muted); font-size: .72rem; font-variant-numeric: tabular-nums;
+}
+.prod-strip-count.has-jobs { color: #fff; background: var(--accent); border-color: var(--accent); }
+.prod-strip-progress { flex: 1 1 120px; max-width: 220px; height: 6px; }
+.prod-strip-state { font-size: .76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+.prod-strip-toggle { height: 28px; padding: 0 10px; border-radius: 8px; font-size: .76rem; }
+body:not(.ws-director) .zone-prod:not(.prod-expanded) .drawer-body-production { display: none; }
+body:not(.ws-director) .zone-prod.prod-expanded { z-index: 5; }
+body:not(.ws-director) .zone-prod.prod-expanded .drawer-body-production { max-height: min(30vh, 240px); overflow-y: auto; }
+
+/* --- pílula de sistema na barra --- */
+.sys-inline { margin-left: 8px; color: var(--text-muted); font-size: .72rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sys-inline:empty { display: none; }
+/* com leitura disponível, a pílula substitui o rótulo para não alargar a barra */
+.sys-toggle.has-inline > span[data-i18n="sys.title"] { display: none; }
+.sys-toggle.has-inline .sys-inline { margin-left: 0; color: var(--text); }
+
+@media (max-width: 1400px) {
+  .sys-inline { display: none; }
+}
+@media (max-width: 960px) {
+  body:not(.ws-director) .workspace,
+  body:not(.ws-director) .workspace.adv-open {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    grid-template-areas: "scene" "player" "prompt" "prod" "adv";
+  }
+  body:not(.ws-director) .zone-rail { display: none; }
+  body:not(.ws-director) .zone-adv { display: flex; }
+  .adv-head { display: none; }
+  .adv-body { overflow: visible; }
+  .adv-toggle { display: none; }
+}
