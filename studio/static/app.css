@@ -215,12 +215,6 @@ body.has-donors {
   .donor-ticker-track { animation: none; }
 }
 
-.support-sponsor-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 10px 0 14px;
-}
 .support-donors h3 {
   margin: 14px 0 6px;
   font-size: 1rem;
@@ -3139,23 +3133,6 @@ body:is(.ws-motion, .ws-game).mv-result .player-stage:is(.cleared, :not(.has-vid
 .support-sponsor .mode-hint {
   margin: 0 0 12px;
   line-height: 1.55;
-}
-.support-sponsor-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 12px 16px;
-  border: none;
-  border-radius: 10px;
-  color: #fff !important;
-  font-weight: 700;
-  font-size: 0.95rem;
-  text-decoration: none;
-  text-align: center;
-  cursor: pointer;
 }
 @keyframes support-rainbow-shift {
   0% { background-position: 0% 50%; }
