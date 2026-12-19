@@ -2615,7 +2615,7 @@ async def list_jobs():
     _ensure_queue_loop()
     queue_position = {j["id"]: n for n, j in enumerate(x for x in _jobs if x.get("status") == "queued")}
     jobs = []
-    for j in reversed(_jobs[-200:]):
+    for j in reversed(_jobs[-500:]):
         row = _job_list_row(j)
         if row.get("id") in queue_position:
             row["queue_position"] = queue_position[row["id"]]
@@ -7563,6 +7563,38 @@ async def cinema_redo_failed():
     return {"count": len(queued), "ids": queued, "skipped": skipped, "never_made": never_made}
 
 
+CINEMA_SETTINGS_FILE = DATA / "cinema_settings.json"
+DEFAULT_CINEMA_MAX_SHOTS = 500
+
+
+def _get_cinema_max_shots() -> int:
+    try:
+        if CINEMA_SETTINGS_FILE.is_file():
+            raw = json.loads(CINEMA_SETTINGS_FILE.read_text(encoding="utf-8"))
+            val = int(raw.get("max_shots", DEFAULT_CINEMA_MAX_SHOTS))
+            return max(1, min(2000, val))
+    except Exception:
+        pass
+    return DEFAULT_CINEMA_MAX_SHOTS
+
+
+class CinemaSettingsBody(BaseModel):
+    max_shots: int = Field(default=DEFAULT_CINEMA_MAX_SHOTS, ge=1, le=2000)
+
+
+@app.get("/api/cinema/settings")
+async def get_cinema_settings():
+    return {"max_shots": _get_cinema_max_shots()}
+
+
+@app.post("/api/cinema/settings")
+async def save_cinema_settings(body: CinemaSettingsBody):
+    val = max(1, min(2000, int(body.max_shots)))
+    DATA.mkdir(parents=True, exist_ok=True)
+    CINEMA_SETTINGS_FILE.write_text(json.dumps({"max_shots": val}, indent=2), encoding="utf-8")
+    return {"ok": True, "max_shots": val}
+
+
 @app.post("/api/cinema/produce")
 async def cinema_produce(body: CinemaProduceBody):
     """Queue cinema shots; each shot is New Video (t2v) or Continue (last-frame)."""
@@ -7570,8 +7602,9 @@ async def cinema_produce(body: CinemaProduceBody):
     parsed = cinema.normalize_produce_shots(body.shots, body.script or "", body.shot_modes)
     if not parsed:
         raise HTTPException(400, "No script / shots")
-    if len(parsed) > 80:
-        raise HTTPException(400, "En fazla 80 shot")
+    max_shots = _get_cinema_max_shots()
+    if len(parsed) > max_shots:
+        raise HTTPException(400, f"At most {max_shots} shots")
     if body.prepare_sheets and (not body.seamless or body.seamless_backend == 'continuum'):
         lib0 = cinema.load()
         already = lib0.get("pending_produce")

@@ -12938,6 +12938,10 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     })();
   });
 
+  $("cinema-import-btn")?.addEventListener("click", () => {
+    $("cinema-import-file")?.click();
+  });
+
   $("cinema-import-file")?.addEventListener("change", (e) => {
     const f = e.target.files && e.target.files[0];
     e.target.value = "";

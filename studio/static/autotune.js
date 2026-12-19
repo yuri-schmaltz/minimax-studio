@@ -219,10 +219,46 @@
     backdrop.addEventListener("click", (event) => { if (event.target === backdrop) closeModal(); });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !backdrop.hidden) closeModal(); });
 
-    autoTuneButton = el("button", { type: "button", text: "Auto-Tune", onclick: openAutoTune });
-    agentButton = el("button", { type: "button", text: "Agent Access", onclick: openAgentAccess });
+    autoTuneButton = el("button", { type: "button", class: "btn-secondary", text: "Auto-Tune", onclick: openAutoTune });
+    agentButton = el("button", { type: "button", class: "btn-secondary", text: "Agent Access", onclick: openAgentAccess });
     paintButtons();
-    document.body.append(backdrop, el("div", { class: "h3x-fab" }, [autoTuneButton, agentButton]));
+    document.body.append(backdrop);
+    const settingsSlot = document.getElementById("h3x-settings-actions");
+    if (settingsSlot) {
+      settingsSlot.append(autoTuneButton, agentButton);
+    }
+
+    const maxShotsInput = document.getElementById("settings-cinema-max-shots");
+    const maxShotsSave = document.getElementById("btn-save-cinema-max-shots");
+    const maxShotsStatus = document.getElementById("cinema-max-shots-status");
+    if (maxShotsInput && maxShotsSave) {
+      fetch("/api/cinema/settings")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data && Number.isFinite(Number(data.max_shots))) {
+            maxShotsInput.value = String(data.max_shots);
+          }
+        })
+        .catch(() => {});
+      maxShotsSave.addEventListener("click", async () => {
+        const val = Math.max(1, Math.min(2000, parseInt(maxShotsInput.value, 10) || 500));
+        maxShotsInput.value = String(val);
+        if (maxShotsStatus) maxShotsStatus.textContent = "Saving…";
+        try {
+          const r = await fetch("/api/cinema/settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ max_shots: val }),
+          });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const data = await r.json();
+          maxShotsInput.value = String(data.max_shots);
+          if (maxShotsStatus) maxShotsStatus.textContent = `Saved (${data.max_shots})`;
+        } catch (err) {
+          if (maxShotsStatus) maxShotsStatus.textContent = `Error: ${err.message}`;
+        }
+      });
+    }
   }
 
   window.H3AutoTune = { open: openAutoTune, agentAccess: openAgentAccess, applyToScene };
