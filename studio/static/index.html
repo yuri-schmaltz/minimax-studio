@@ -33,10 +33,12 @@
       <button type="button" class="chip chip-director" data-ws="director" id="ws-director" role="tab" aria-selected="false">Direktör</button>
       <button type="button" class="chip" data-ws="motion" id="ws-motion" role="tab" aria-selected="false">Motion</button>
       <button type="button" class="chip" data-ws="music" id="ws-music" role="tab" aria-selected="false" aria-controls="view-music-video">Müzik Klibi</button>
-      <button type="button" class="chip" data-ws="game" id="ws-game" role="tab" aria-selected="false">Oyun / Sprites</button>
       <button type="button" class="chip" data-ws="influencer" id="ws-influencer" role="tab" aria-selected="false" aria-controls="view-influencer">AI Influencer</button>
     </nav>
     <nav class="menu">
+      <button type="button" class="menu-btn project-switcher" id="btn-projects" aria-haspopup="true" aria-expanded="false">
+        <span id="active-project-name">Projeto</span> <span aria-hidden="true">▾</span>
+      </button>
       <button type="button" class="menu-btn" id="btn-roadmap" aria-haspopup="dialog" aria-controls="view-roadmap" data-i18n="roadmap.title">Yol Haritası</button>
       <button type="button" id="btn-gallery" class="menu-btn" title="Üretilen videolar">Galeri</button>
       <a id="btn-editor-link" class="menu-btn" href="/editor" data-i18n="editor.link" data-i18n-title="editor.linkTitle">Editör</a>
@@ -50,6 +52,19 @@
       <button type="button" id="btn-workflow-guide" class="menu-btn">Guide</button>
       <span class="comfy-pill" id="comfy-pill" title="Comfy backend — it stops together with the Studio" data-i18n-title="ui.comfy-pill.title">Comfy …</span>
     </nav>
+    <div class="project-menu hidden" id="project-menu" role="menu" aria-label="Projetos">
+      <div class="project-menu-head"><strong>Projetos</strong><button type="button" class="btn-ghost" id="btn-project-new">Novo projeto</button></div>
+      <div id="project-list" class="project-list"><span class="muted">Carregando…</span></div>
+      <div class="project-scenes-head"><strong id="project-scenes-title">Cenas</strong><button type="button" class="btn-ghost" id="btn-scene-new">Nova cena</button></div>
+      <div id="project-scene-list" class="project-list"><span class="muted">Selecione um projeto.</span></div>
+    </div>
+    <section class="creative-focus hidden" id="creative-focus" aria-label="Workspace criativo">
+      <div class="creative-focus-head"><div><span class="eyebrow">FOCO</span><h2 id="focus-scene-title">Cena</h2></div><button type="button" class="btn-ghost" id="btn-focus-close">Fechar</button></div>
+      <div class="creative-focus-grid">
+        <div class="focus-preview"><video id="focus-video" controls playsinline hidden></video><div class="focus-compare hidden" id="focus-compare"><video id="focus-video-a" controls playsinline></video><video id="focus-video-b" controls playsinline></video></div><div class="focus-empty" id="focus-empty">Preview da cena<br><small>Gere um take para visualizar o resultado aqui.</small></div></div>
+        <div class="focus-editor"><label for="focus-prompt">Prompt da cena</label><textarea id="focus-prompt" rows="10" placeholder="Descreva a ação, câmera, atmosfera, estilo e som..."></textarea><div class="focus-actions"><button type="button" class="btn-ghost" id="btn-focus-save">Salvar cena</button><button type="button" class="cta" id="btn-focus-generate">Criar take</button></div><div class="focus-actions focus-take-actions"><button type="button" class="btn-ghost" id="btn-focus-use" disabled>Usar take</button><button type="button" class="btn-ghost" id="btn-focus-regenerate" disabled>Regenerar</button><button type="button" class="btn-ghost" id="btn-focus-continue" disabled>Continuar</button><button type="button" class="btn-ghost" id="btn-focus-compare" disabled>Comparar</button></div><div id="focus-takes" class="focus-takes"></div></div>
+      </div>
+    </section>
     <div class="sys-drawer-panel" id="sys-drawer-panel" inert>
       <div class="sys-drawer-content">
         <div class="sysbar" id="sysbar" title="Sistem performansı">
@@ -807,7 +822,6 @@
           <button type="button" class="chip on" data-lane="scene" id="prod-lane-scene">Sahne</button>
           <button type="button" class="chip" data-lane="director" id="prod-lane-director">Direktör</button>
           <button type="button" class="chip" data-lane="motion" id="prod-lane-motion">Motion</button>
-          <button type="button" class="chip" data-lane="game" id="prod-lane-game">Oyun</button>
         </div>
         <div class="job-queue">
           <div class="job-queue-head">Kuyruk</div>
@@ -2112,7 +2126,6 @@
   <script src="/static/video-upscale.js?v=3"></script>
   <script src="/static/motion-sketch.js?v=6"></script>
   <script src="/static/motion-robot.js?v=9"></script>
-  <script src="/static/game-sprites.js?v=accel1"></script>
   <script src="/static/scene-selectors.js?v=9"></script>
   <script src="/static/scene-settings.js?v=3"></script>
   <script src="/static/autotune.js?v=4"></script>

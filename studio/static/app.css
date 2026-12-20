@@ -2290,6 +2290,34 @@ body:is(.ws-motion, .ws-game).mv-result .player-stage:is(.cleared, :not(.has-vid
 
 /* Game / Sprites workspace. */
 .game-panel { display: flex; flex-direction: column; gap: 6px; }
+.project-menu { position: absolute; z-index: 50; right: 150px; top: 52px; width: 300px; padding: 10px; background: var(--panel, #1b1d23); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px #0008; }
+.project-menu-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.project-list { display: grid; gap: 4px; padding-top: 8px; max-height: 300px; overflow: auto; }
+.project-scenes-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.project-scene { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid transparent; border-radius: 7px; }
+.project-scene:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--border); }
+.creative-focus { position: fixed; inset: 74px 24px 24px; z-index: 60; padding: 22px; overflow: auto; background: var(--bg, #111318); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 80px #000b; }
+.creative-focus-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.creative-focus-head h2 { margin: 2px 0 0; font-size: 1.5rem; }
+.creative-focus-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .75fr); gap: 18px; min-height: 520px; }
+.focus-preview { display: grid; place-items: center; min-height: 420px; background: #050608; border: 1px solid var(--border); border-radius: 12px; color: var(--text-muted); text-align: center; }
+.focus-preview video { width: 100%; height: 100%; max-height: 620px; object-fit: contain; border-radius: 10px; }
+.focus-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.focus-compare video { min-width: 0; aspect-ratio: 16 / 9; background: #000; }
+.focus-empty small { display: block; margin-top: 8px; }
+.focus-editor { display: flex; flex-direction: column; gap: 10px; padding: 18px; background: var(--panel, #1b1d23); border: 1px solid var(--border); border-radius: 12px; }
+.focus-editor textarea { flex: 1; width: 100%; min-height: 240px; resize: vertical; color: var(--text); background: #0e1015; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font: inherit; }
+.focus-actions { display: flex; gap: 8px; }
+.focus-actions button { flex: 1; }
+.focus-take-actions { border-top: 1px solid var(--border); padding-top: 10px; }
+.focus-takes { border-top: 1px solid var(--border); padding-top: 10px; color: var(--text-muted); }
+.focus-take-item { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.focus-take-item:hover { color: var(--text); }
+.focus-take-item.selected { color: var(--text); background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: var(--accent); }
+@media (max-width: 900px) { .creative-focus { inset: 62px 8px 8px; } .creative-focus-grid { grid-template-columns: 1fr; } .focus-preview { min-height: 260px; } }
+.project-scene small { color: var(--text-muted); }
+.project-item { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 9px 10px; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 7px; text-align: left; cursor: pointer; }
+.project-item:hover, .project-item.active { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); }
 #panel-workspace-game label { margin-top: 6px; margin-bottom: 0; }
 #panel-workspace-game label.file-pick.v2v-drop { display: flex; margin: 4px 0 6px; }
 .gs-note {

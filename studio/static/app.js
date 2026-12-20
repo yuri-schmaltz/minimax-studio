@@ -1820,12 +1820,10 @@
 
   // Motion player view. Workspace layers are only faded out, never removed, so the robot
   // iframe, the drawing canvas and a running robot take survive a trip to Result.
-  // The Game tab shares the same Workspace / Result switch for its sprite preview.
   const MOTION_VIEWS = ["workspace", "result"];
-  const VIEW_LANES = ["motion", "game"];
+  const VIEW_LANES = ["motion"];
   state.motionView = "workspace";
   state.motionResultUnseen = false;
-  state.gameResultUnseen = false;
   window.h3MotionView = () => state.motionView;
 
   function inMotionWorkspace() {
@@ -1833,11 +1831,11 @@
   }
 
   function viewLane() {
-    return document.body.classList.contains("ws-game") ? "game" : "motion";
+    return "motion";
   }
 
   function unseenKey(lane) {
-    return lane === "game" ? "gameResultUnseen" : "motionResultUnseen";
+    return "motionResultUnseen";
   }
 
   function setMotionView(view, { focus = false } = {}) {
@@ -5148,7 +5146,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     if (state.studioWorkspace !== "director") {
       state.studioWorkspace = "director";
       document.body.classList.add("ws-director");
-      document.body.classList.remove("ws-scene", "ws-motion", "ws-game", "ws-music");
+      document.body.classList.remove("ws-scene", "ws-motion", "ws-music");
       $("view-studio")?.classList.remove("hidden");
       $("view-music-video")?.classList.add("hidden");
       $("view-influencer")?.classList.add("hidden");
@@ -5162,7 +5160,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
       });
       $("panel-workspace-director")?.classList.add("hidden");
       $("panel-workspace-scene")?.classList.add("hidden");
-      $("panel-workspace-game")?.classList.add("hidden");
       refreshStudioWorkspaceChrome();
       setProdLane("director");
     }
@@ -9156,7 +9153,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     selectJob(newly[0], { play: true, quiet: true });
   }
 
-  const PROD_LANES = ["scene", "director", "motion", "game"];
+  const PROD_LANES = ["scene", "director", "motion"];
   const MOTION_MODES = ["v2v", "motion_long"];
 
   function normLane(lane) {
@@ -9165,12 +9162,12 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
 
   function laneLabel(lane) {
     return lane === "director" ? tt("prod.laneDirector") : lane === "motion" ? tt("prod.laneMotion")
-      : lane === "game" ? tt("prod.laneGame") : tt("prod.laneScene");
+      : tt("prod.laneScene");
   }
 
   function jobLane(j) {
     const lane = String(j?.lane || "").trim().toLowerCase();
-    if (lane === "director" || lane === "game") return lane;
+    if (lane === "director") return lane;
     // Older Motion Transfer records were saved with lane "scene".
     if (lane === "motion" || MOTION_MODES.includes(j?.mode)) return "motion";
     if (lane === "scene") return lane;
@@ -9189,7 +9186,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
 
   function refreshStudioWorkspaceChrome() {
     const ws = normLane(state.studioWorkspace);
-    const key = ws === "director" || ws === "motion" || ws === "game" ? ws : "scene";
+    const key = ws === "director" || ws === "motion" ? ws : "scene";
     const titleEl = $("scene-zone-title");
     const subEl = $("scene-zone-sub");
     if (titleEl) titleEl.textContent = tt(`ws.${key}Title`);
@@ -9203,7 +9200,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     document.body.classList.toggle("ws-director", next === "director");
     document.body.classList.toggle("ws-scene", next === "scene");
     document.body.classList.toggle("ws-motion", next === "motion");
-    document.body.classList.toggle("ws-game", next === "game");
     document.body.classList.toggle("ws-music", next === "music");
     $("view-studio")?.classList.toggle("hidden", next === "music" || next === "influencer");
     $("view-music-video")?.classList.toggle("hidden", next !== "music");
@@ -9216,8 +9212,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     });
     // Landing unused — Direktör opens cinema dock directly
     $("panel-workspace-director")?.classList.add("hidden");
-    $("panel-workspace-scene")?.classList.toggle("hidden", next === "director" || next === "game");
-    $("panel-workspace-game")?.classList.toggle("hidden", next !== "game");
+    $("panel-workspace-scene")?.classList.toggle("hidden", next === "director");
     refreshStudioWorkspaceChrome();
     if (next === "motion" && state.produceMode !== "v2v") setProduceMode("v2v");
     if (next === "scene" && (state.produceMode === "v2v" || state.produceMode === "cinema")) setProduceMode("t2v");
@@ -10835,6 +10830,8 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
       const ref = await upload.json().catch(() => ({}));
       if (!upload.ok) throw new Error(errDetail(ref));
       const body = {
+        project_id: localStorage.getItem("h3.activeProject") || null,
+        scene_id: localStorage.getItem("h3.activeScene") || null,
         prompt: withStyleLock(prompt || SKETCH_DEFAULT_PROMPT),
         duration: state.duration,
         aspect: state.aspect || "16:9",
@@ -10974,6 +10971,8 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
       }
       const faceLockOn = !!$("face-lock-chain")?.checked && state.faceImages.length > 0;
       const body = {
+        project_id: localStorage.getItem("h3.activeProject") || null,
+        scene_id: localStorage.getItem("h3.activeScene") || null,
         prompt: isFaceSwap
           ? [V2V_FACE_SWAP_PROMPT, state.faceLock?.label ? `Face lock: change only the ${state.faceLock.label}. Leave every other face unchanged.` : "", prompt].filter(Boolean).join("\n\n")
           : [withStyleLock(prompt), characterLockOn && state.characterLock?.label ? `Character lock: change only the ${state.characterLock.label}. Leave every other person and object unchanged.` : ""].filter(Boolean).join("\n\n"),
@@ -14784,4 +14783,235 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
   setInterval(pollSystem, 2000);
   setInterval(refreshJobs, 2000);
   setInterval(refreshDirectorStatus, 10000);
+
+  // Persistent project switcher. Creative work is scoped to an explicit project;
+  // the rest of the workspaces can adopt state.projectId incrementally.
+  const PROJECT_KEY = "h3.activeProject";
+  let projectMenuOpen = false;
+  const projectMenu = $("project-menu");
+  const projectList = $("project-list");
+  const projectSceneList = $("project-scene-list");
+  const projectName = $("active-project-name");
+  const projectRequest = async (url, options) => {
+    const response = await fetch(url, options);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Falha ao acessar projetos");
+    return data;
+  };
+  const renderProjectList = (projects) => {
+    const active = localStorage.getItem(PROJECT_KEY) || "";
+    projectList.innerHTML = "";
+    if (!projects.length) {
+      projectList.innerHTML = '<span class="muted">Nenhum projeto ainda.</span>';
+      return;
+    }
+    projects.forEach((project) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `project-item${project.id === active ? " active" : ""}`;
+      button.setAttribute("role", "menuitem");
+      button.innerHTML = `<span>${escapeHtml(project.name)}</span><small>${project.status === "active" ? "Ativo" : "Arquivado"}</small>`;
+      button.addEventListener("click", () => {
+        localStorage.setItem(PROJECT_KEY, project.id);
+        projectName.textContent = project.name;
+        projectMenu.classList.add("hidden");
+        projectMenuOpen = false;
+        $("btn-projects")?.setAttribute("aria-expanded", "false");
+        renderProjectList(projects);
+        document.dispatchEvent(new CustomEvent("h3-project-changed", { detail: project }));
+        void refreshProjectScenes(project.id);
+      });
+      projectList.appendChild(button);
+    });
+  };
+  const refreshProjects = async () => {
+    try {
+      const data = await projectRequest("/api/projects");
+      const active = localStorage.getItem(PROJECT_KEY);
+      const current = data.projects.find((p) => p.id === active) || data.projects[0];
+      if (current) {
+        localStorage.setItem(PROJECT_KEY, current.id);
+        projectName.textContent = current.name;
+      }
+      renderProjectList(data.projects);
+      if (current) await refreshProjectScenes(current.id);
+    } catch (error) {
+      projectList.innerHTML = `<span class="muted">${escapeHtml(error.message)}</span>`;
+    }
+  };
+  const refreshProjectScenes = async (projectId) => {
+    try {
+      const data = await projectRequest(`/api/projects/${encodeURIComponent(projectId)}/scenes`);
+      projectSceneList.innerHTML = "";
+      if (!data.scenes.length) {
+        projectSceneList.innerHTML = '<span class="muted">Nenhuma cena ainda.</span>';
+        return;
+      }
+      data.scenes.forEach((scene) => {
+        const item = document.createElement("div");
+        item.className = "project-scene";
+        item.innerHTML = `<strong>${escapeHtml(scene.title)}</strong><small>${scene.status} · ${scene.position + 1}</small>`;
+        item.title = scene.prompt || "Cena sem prompt";
+        item.addEventListener("click", async () => {
+          openFocusScene(projectId, scene);
+          try {
+            const takes = await projectRequest(`/api/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(scene.id)}/takes`);
+            const versions = takes.takes.map((take) => `v${take.version} ${take.status}`).join(" · ") || "sem takes";
+            item.querySelector("small").textContent = `${scene.status} · ${versions}`;
+          } catch (error) { toast(error.message); }
+        });
+        projectSceneList.appendChild(item);
+      });
+    } catch (error) { projectSceneList.innerHTML = `<span class="muted">${escapeHtml(error.message)}</span>`; }
+  };
+  let focusProjectId = "";
+  let focusScene = null;
+  let focusTake = null;
+  let focusCompareTakes = [];
+  const refreshFocusTakes = async (projectId, sceneId) => {
+    const data = await projectRequest(`/api/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/takes`);
+    renderFocusTakes(data.takes);
+    return data.takes;
+  };
+  const openFocusScene = async (projectId, scene) => {
+    focusProjectId = projectId; focusScene = scene;
+    focusTake = null;
+    focusCompareTakes = [];
+    ["btn-focus-use", "btn-focus-regenerate", "btn-focus-continue", "btn-focus-compare"].forEach((id) => { if ($(id)) $(id).disabled = true; });
+    localStorage.setItem("h3.activeScene", scene.id);
+    $("focus-scene-title").textContent = scene.title;
+    $("focus-prompt").value = scene.prompt || "";
+    $("focus-compare").classList.add("hidden");
+    $("focus-video").hidden = true;
+    $("focus-video").removeAttribute("src");
+    $("focus-empty").hidden = false;
+    $("focus-empty").innerHTML = "Preview da cena<br><small>Gere um take para visualizar o resultado aqui.</small>";
+    $("creative-focus").classList.remove("hidden");
+    $("project-menu").classList.add("hidden");
+    try {
+      await refreshFocusTakes(projectId, scene.id);
+    } catch (error) { $("focus-takes").textContent = error.message; }
+  };
+  const renderFocusTakes = (takes) => {
+    const list = $("focus-takes");
+    list.innerHTML = "";
+    if (!takes.length) { list.textContent = "Nenhum take criado."; return; }
+    takes.forEach((take) => {
+      const item = document.createElement("div");
+      item.className = "focus-take-item";
+      item.innerHTML = `<span>Take v${take.version}</span><small>${escapeHtml(take.status)}</small>`;
+      item.addEventListener("click", (event) => {
+        focusTake = take;
+        if (event.ctrlKey || event.metaKey) {
+          focusCompareTakes = focusCompareTakes.some((row) => row.id === take.id)
+            ? focusCompareTakes.filter((row) => row.id !== take.id)
+            : [...focusCompareTakes, take].slice(-2);
+        } else focusCompareTakes = [take];
+        ["btn-focus-use", "btn-focus-regenerate", "btn-focus-continue"].forEach((id) => { if ($(id)) $(id).disabled = false; });
+        $("btn-focus-compare").disabled = focusCompareTakes.length !== 2;
+        list.querySelectorAll(".focus-take-item").forEach((row) => row.classList.toggle("selected", focusCompareTakes.some((row) => row.id === take.id)));
+        $("focus-compare").classList.add("hidden");
+        const video = $("focus-video");
+        if (take.job_id && take.status === "done") {
+          video.src = `/api/clips/${encodeURIComponent(take.job_id)}/video`;
+          video.hidden = false; $("focus-empty").hidden = true; video.load();
+        } else {
+          video.removeAttribute("src"); video.hidden = true; $("focus-empty").hidden = false;
+          $("focus-empty").innerHTML = `Take v${take.version}: ${escapeHtml(take.status)}<br><small>O preview ficará disponível quando a geração terminar.</small>`;
+        }
+      });
+      list.appendChild(item);
+    });
+  };
+  $("btn-focus-close")?.addEventListener("click", () => $("creative-focus").classList.add("hidden"));
+  $("btn-focus-save")?.addEventListener("click", async () => {
+    if (!focusScene) return;
+    try {
+      await projectRequest(`/api/projects/${encodeURIComponent(focusProjectId)}/scenes/${encodeURIComponent(focusScene.id)}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: $("focus-prompt").value })
+      });
+      focusScene.prompt = $("focus-prompt").value; toast("Cena salva");
+    } catch (error) { toast(error.message); }
+  });
+  $("btn-focus-generate")?.addEventListener("click", async () => {
+    if (!focusScene) return;
+    try {
+      await projectRequest(`/api/projects/${encodeURIComponent(focusProjectId)}/scenes/${encodeURIComponent(focusScene.id)}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: $("focus-prompt").value })
+      });
+      $("prompt").value = $("focus-prompt").value;
+      localStorage.setItem("h3.activeProject", focusProjectId);
+      localStorage.setItem("h3.activeScene", focusScene.id);
+      $("creative-focus").classList.add("hidden");
+      $("btn-generate")?.click();
+      window.setTimeout(() => { void refreshFocusTakes(focusProjectId, focusScene.id).catch(() => {}); }, 1500);
+    } catch (error) { toast(error.message); }
+  });
+  const runFocusAction = async (mode) => {
+    if (!focusScene || !focusTake) return;
+    if (mode === "use") {
+      localStorage.setItem("h3.selectedTake", focusTake.id);
+      toast(`Take v${focusTake.version} selecionado`);
+      return;
+    }
+    $("prompt").value = $("focus-prompt").value;
+    localStorage.setItem("h3.activeProject", focusProjectId);
+    localStorage.setItem("h3.activeScene", focusScene.id);
+    if (mode === "continue" && focusTake.job_id) {
+      $("creative-focus").classList.add("hidden");
+      await setContinueMode(focusTake.job_id, { silent: true });
+      $("btn-generate")?.click();
+      return;
+    }
+    state.continueFrom = null;
+    $("creative-focus").classList.add("hidden");
+    $("btn-generate")?.click();
+  };
+  $("btn-focus-use")?.addEventListener("click", () => void runFocusAction("use"));
+  $("btn-focus-regenerate")?.addEventListener("click", () => void runFocusAction("regenerate"));
+  $("btn-focus-continue")?.addEventListener("click", () => void runFocusAction("continue"));
+  $("btn-focus-compare")?.addEventListener("click", () => {
+    if (focusCompareTakes.length !== 2) return;
+    const [a, b] = focusCompareTakes;
+    if (a.status !== "done" || b.status !== "done" || !a.job_id || !b.job_id) return toast("Os dois takes precisam estar concluídos");
+    $("focus-video").hidden = true; $("focus-empty").hidden = true;
+    $("focus-compare").classList.remove("hidden");
+    $("focus-video-a").src = `/api/clips/${encodeURIComponent(a.job_id)}/video`;
+    $("focus-video-b").src = `/api/clips/${encodeURIComponent(b.job_id)}/video`;
+  });
+  $("btn-projects")?.addEventListener("click", () => {
+    projectMenuOpen = !projectMenuOpen;
+    projectMenu.classList.toggle("hidden", !projectMenuOpen);
+    $("btn-projects")?.setAttribute("aria-expanded", projectMenuOpen ? "true" : "false");
+    if (projectMenuOpen) void refreshProjects();
+  });
+  $("btn-project-new")?.addEventListener("click", async () => {
+    const name = window.prompt("Nome do projeto:");
+    if (!name?.trim()) return;
+    try {
+      const project = await projectRequest("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim() }) });
+      localStorage.setItem(PROJECT_KEY, project.id);
+      projectName.textContent = project.name;
+      document.dispatchEvent(new CustomEvent("h3-project-changed", { detail: project }));
+      await refreshProjects();
+    } catch (error) { toast(error.message); }
+  });
+  $("btn-scene-new")?.addEventListener("click", async () => {
+    const projectId = localStorage.getItem(PROJECT_KEY);
+    if (!projectId) return toast("Selecione um projeto primeiro");
+    const title = window.prompt("Nome da cena:");
+    if (!title?.trim()) return;
+    const prompt = window.prompt("Descrição inicial da cena:") || "";
+    try {
+      await projectRequest(`/api/projects/${encodeURIComponent(projectId)}/scenes`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: title.trim(), prompt })
+      });
+      await refreshProjectScenes(projectId);
+      toast("Cena criada");
+    } catch (error) { toast(error.message); }
+  });
+  void refreshProjects();
 })();
