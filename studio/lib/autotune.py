@@ -44,8 +44,8 @@ TIERS: tuple[dict[str, Any], ...] = (
      "max_duration": 15, "offload": "none", "sage": "on"},
 )
 
-# Reference-style renders (Ref2VA, face, v2v) keep more context in memory.
-REFERENCE_MODES = ("ref", "face", "v2v", "continue")
+# Reference-style renders (Ref2VA, face) keep more context in memory.
+REFERENCE_MODES = ("ref", "face", "continue")
 
 # A machine with little system RAM pays for every offloaded block.
 LOW_RAM_GB = 32.0

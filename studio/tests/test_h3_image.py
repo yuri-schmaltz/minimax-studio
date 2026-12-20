@@ -47,12 +47,6 @@ class H3ImageGraphs(unittest.TestCase):
         plain = h3_image.build_storyboard_frame(prompt="Empty", ref_images=[], aspect="16:9", seed=3)
         self.assertFalse(any(key.startswith("images.") for key in plain["30"]["inputs"]))
 
-    def test_sketch_edit_reads_the_drawing_as_picture_one_on_a_fresh_latent(self):
-        graph = h3_image.build_sketch_edit(prompt="P", negative="N", reference="ref.png", aspect="16:9", steps=30, seed=2)
-        self.assertEqual(graph["30"]["inputs"]["images.image_1"], ["25", 0])
-        self.assertEqual(graph["50"]["inputs"]["latent_image"], ["30", 1])
-        self.assertEqual(graph["50"]["inputs"]["denoise"], 1.0)
-
     def test_reference_views_render_one_image_per_view_at_full_resolution(self):
         for kind in ("character", "vehicle", "location"):
             graph = h3_image.build_reference_views(kind=kind, notes="same identity", style_line="realistic",
@@ -93,12 +87,6 @@ class StudioStills(unittest.TestCase):
                 graph = server._build_still("build_graph", prompt="P", negative="N", aspect="16:9", steps=20, seed=1)
                 self.assertEqual(graph["10"]["inputs"]["unet_name"], h3_image.UNET)
                 self.assertEqual(graph["20"]["inputs"]["clip_name"], h3_image.TEXT_ENCODERS[0])
-
-    def test_drawings_always_use_visual_reference(self):
-        import server
-        args = server._sketch_args(source="d.png", text="a man waving", style="", fidelity="balanced", aspect="16:9")
-        self.assertEqual(args["method"], "edit")
-        self.assertIn("Picture 1", args["prompt"])
 
 
 class ReferenceStill(unittest.IsolatedAsyncioTestCase):

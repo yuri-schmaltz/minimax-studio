@@ -5,12 +5,10 @@
   try { method = localStorage.getItem('h3.videoWorkflowMethod') === 'continuum' ? 'continuum' : 'standard'; } catch {}
   try { extendable = localStorage.getItem('h3.continuumExtendable') !== '0'; } catch {}
   const text = (tr, en) => window.h3Lang?.() !== 'tr' ? en : tr;
-  // Motion Transfer cannot run as Continuum, so the Motion tab always uses the standard method.
-  const activeMethod = () => document.body?.classList.contains('ws-motion') ? 'standard' : method;
-  window.getVideoWorkflowPayload = () => ({continuation_method:activeMethod(),
+  window.getVideoWorkflowPayload = () => ({continuation_method:method,
     continuum_context:context, continuum_continuity:continuity, continuum_extendable:extendable, continuum_chunks:layout==='segments'?segments.length:chunks,
-    ...(activeMethod()==='continuum' && layout==='segments'?{continuum_segment_prompts:segments.map(p=>p.trim())}:{})});
-  window.getContinuumMainPrompt = () => activeMethod()==='continuum' && layout==='segments' ? segments[0]?.trim() : null;
+    ...(method==='continuum' && layout==='segments'?{continuum_segment_prompts:segments.map(p=>p.trim())}:{})});
+  window.getContinuumMainPrompt = () => method==='continuum' && layout==='segments' ? segments[0]?.trim() : null;
   window.openContinuumSections = (prompts = null, sharedContext = null) => {
     if (prompts && (!prompts.length || prompts.length > 16)) return false;
     if (prompts) {
@@ -77,7 +75,7 @@
     if(legacyAudio)legacyAudio.hidden=method==='continuum';
     const host = $('video-workflow-controls');
     if (!host) return;
-    const sectionMode = activeMethod()==='continuum' && layout==='segments';
+    const sectionMode = method==='continuum' && layout==='segments';
     if ($('prompt')) $('prompt').hidden=sectionMode;
     if ($('btn-prompt-rewrite')) $('btn-prompt-rewrite').hidden=sectionMode;
     host.closest('.zone-prompt')?.classList.toggle('has-continuum-sections',sectionMode);

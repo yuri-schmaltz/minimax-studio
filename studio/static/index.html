@@ -31,15 +31,12 @@
     <nav class="workspace-switch" id="workspace-switch" role="tablist" aria-label="Çalışma alanı" data-i18n-aria-label="ui.workspace-switch.aria-label">
       <button type="button" class="chip on" data-ws="scene" id="ws-scene" role="tab" aria-selected="true">Sahne</button>
       <button type="button" class="chip chip-director" data-ws="director" id="ws-director" role="tab" aria-selected="false">Direktör</button>
-      <button type="button" class="chip" data-ws="motion" id="ws-motion" role="tab" aria-selected="false">Motion</button>
       <button type="button" class="chip" data-ws="music" id="ws-music" role="tab" aria-selected="false" aria-controls="view-music-video">Müzik Klibi</button>
-      <button type="button" class="chip" data-ws="influencer" id="ws-influencer" role="tab" aria-selected="false" aria-controls="view-influencer">AI Influencer</button>
     </nav>
     <nav class="menu">
       <button type="button" class="menu-btn project-switcher" id="btn-projects" aria-haspopup="true" aria-expanded="false">
         <span id="active-project-name">Projeto</span> <span aria-hidden="true">▾</span>
       </button>
-      <button type="button" class="menu-btn" id="btn-roadmap" aria-haspopup="dialog" aria-controls="view-roadmap" data-i18n="roadmap.title">Yol Haritası</button>
       <button type="button" id="btn-gallery" class="menu-btn" title="Üretilen videolar">Galeri</button>
       <a id="btn-editor-link" class="menu-btn" href="/editor" data-i18n="editor.link" data-i18n-title="editor.linkTitle">Editör</a>
       <button type="button" id="ws-prompts" class="menu-btn" aria-haspopup="dialog" aria-controls="view-prompt-library" data-pl="title">Prompt Kütüphanesi</button>
@@ -48,8 +45,6 @@
         <span class="sys-inline" id="sys-inline" aria-hidden="true"></span>
       </button>
       <button type="button" id="btn-settings" class="menu-btn">Ayarlar</button>
-      <button type="button" id="btn-support" class="menu-btn support-rainbow-btn" title="Sponsor / sorun bildir">Destek</button>
-      <button type="button" id="btn-workflow-guide" class="menu-btn">Guide</button>
       <span class="comfy-pill" id="comfy-pill" title="Comfy backend — it stops together with the Studio" data-i18n-title="ui.comfy-pill.title">Comfy …</span>
     </nav>
     <div class="project-menu hidden" id="project-menu" role="menu" aria-label="Projetos">
@@ -83,11 +78,6 @@
     <!-- grid: scene | player | ayar / prompt | prod | ayar -->
     <section class="zone zone-scene panel scene">
         <h2 id="scene-zone-title">Sahne</h2>
-        <div class="ios-segment v2v-kind-switch motion-source-switch" id="motion-source" role="group">
-          <button type="button" class="on" data-motion-source="video" aria-pressed="true" data-i18n="motion.sourceVideo" data-i18n-title="hint.v2v">H3 Video</button>
-          <button type="button" data-motion-source="robot" aria-pressed="false" data-i18n="motion.sourceRobot" data-i18n-title="motion.robotHint">MotionBricks</button>
-          <button type="button" data-motion-source="sketch" aria-pressed="false" data-i18n="motion.sourceSketch" data-i18n-title="sketch.hint">H3-Image Çizim</button>
-        </div>
         <p class="muted mode-hint" id="scene-zone-sub">Tek video üretimi: yeni / devam / referans. Film için üstten <strong>Direktör</strong>.</p>
 
         <div id="panel-workspace-director" class="panel-workspace-director hidden">
@@ -108,7 +98,6 @@
           <button type="button" class="chip on" data-mode="t2v" id="mode-t2v">Yeni video</button>
           <button type="button" class="chip" data-mode="continue" id="mode-continue">Videoyu devam ettir</button>
           <button type="button" class="chip" data-mode="ref" id="mode-ref">Referans</button>
-          <button type="button" class="chip" data-mode="v2v" id="mode-v2v">Motion Transfer</button>
           <button type="button" class="chip" data-mode="face" id="mode-face">Yüz referansı</button>
         </div>
 
@@ -160,7 +149,6 @@
             <button type="button" data-dur="10" class="chip">10 sn</button>
             <button type="button" data-dur="15" class="chip warn">15 sn</button>
           </div>
-          <p class="v2v-duration-note hidden" id="v2v-duration-note">As long as the reference video</p>
           <div id="fl2va-frames">
             <label id="first-frame-label">Başlangıç görseli</label>
             <div class="frame-source-card" id="first-frame-source-card">
@@ -221,113 +209,6 @@
             <button type="button" class="chip on" data-refsize="match">match (hızlı)</button>
             <button type="button" class="chip" data-refsize="max">max (daha sadık)</button>
           </div>
-        </div>
-
-        <div id="panel-mode-v2v" class="hidden">
-          <div id="motion-sketch-panel" class="motion-robot-panel hidden">
-            <label class="file-pick">
-              <input type="file" id="sk-file" class="file-pick-input" accept="image/*" />
-              <span class="file-pick-btn" data-i18n="sketch.upload">Çizim yükle</span>
-              <span class="file-pick-name" data-i18n-empty="pick.none">Seçilmedi</span>
-            </label>
-            <p class="muted sk-method-note hidden" id="sk-method-note" role="status"></p>
-            <label data-i18n="sketch.fidelity">Çizime bağlılık</label>
-            <div class="chips" id="sk-fidelity-chips" role="group" aria-label="Çizime bağlılık" data-i18n-aria-label="sketch.fidelity" data-i18n-title="sketch.fidelityHint">
-              <button type="button" class="chip" data-sk-fidelity="faithful" data-i18n="sketch.faithful">Sadık</button>
-              <button type="button" class="chip on" data-sk-fidelity="balanced" data-i18n="sketch.balanced">Dengeli</button>
-              <button type="button" class="chip" data-sk-fidelity="free" data-i18n="sketch.free">Serbest</button>
-            </div>
-            <section class="sk-review" id="sk-review" aria-labelledby="sk-review-title">
-              <div class="sk-review-head">
-                <strong id="sk-review-title" data-i18n="sketch.reviewTitle">Kare onayı</strong>
-                <span class="sk-review-state" id="sk-review-state" role="status" aria-live="polite"></span>
-              </div>
-              <button type="button" class="sk-review-frame" id="sk-review-frame" title="Kareyi büyüt" data-i18n-title="sketch.openFrame" aria-label="Kareyi büyüt" data-i18n-aria-label="sketch.openFrame" disabled>
-                <img id="sk-review-img" alt="" hidden />
-                <span class="sk-review-empty" id="sk-review-empty" data-i18n="sketch.reviewEmpty">Çiz ve Kare oluştur'a bas; hazır kare burada onayını bekler.</span>
-                <span class="sk-review-bar" id="sk-review-bar" hidden><i></i></span>
-              </button>
-              <label for="sk-review-text" data-i18n="sketch.reviewText">Kare açıklaması</label>
-              <textarea id="sk-review-text" rows="2" maxlength="2000" placeholder="Çizimde ne var?" data-i18n-placeholder="sketch.reviewTextPh"></textarea>
-              <div class="sk-review-actions">
-                <button type="button" class="btn-secondary" id="sk-review-regen" data-i18n="sketch.regenerate" disabled>Yeniden oluştur</button>
-                <button type="button" class="cta" id="sk-review-animate" data-i18n="sketch.animate" disabled>Bu kareyi canlandır</button>
-              </div>
-            </section>
-          </div>
-          <div id="motion-robot-panel" class="motion-robot-panel hidden">
-            <label data-i18n="motion.takeLength">Kayıt süresi</label>
-            <div class="chips" id="mb-seconds-chips" role="group" aria-label="Kayıt süresi" data-i18n-aria-label="motion.takeLength">
-              <button type="button" class="chip" data-mb-seconds="5">5 sn</button>
-              <button type="button" class="chip" data-mb-seconds="8">8 sn</button>
-              <button type="button" class="chip on" data-mb-seconds="10">10 sn</button>
-              <button type="button" class="chip" data-mb-seconds="15">15 sn</button>
-              <button type="button" class="chip" data-mb-seconds="20">20 sn</button>
-              <button type="button" class="chip warn" data-mb-seconds="30">30 sn</button>
-            </div>
-            <label data-i18n="motion.presets">Hazır komutlar</label>
-            <div class="chips" id="mb-presets" role="group" aria-label="Hazır komutlar" data-i18n-aria-label="motion.presets"></div>
-            <div class="mb-preset-actions">
-              <button type="button" class="btn-secondary" id="mb-preset-try" data-i18n="motion.presetTry" disabled>Dene</button>
-              <button type="button" class="cta" id="mb-preset-record" data-i18n="motion.presetRecord" disabled>Komutla kaydet</button>
-            </div>
-            <p class="muted motion-robot-note" data-i18n="motion.presetHint">Hazır komutlar robotu Parkur hattının başına alır ve kendisi yürütür; kayıt süresi otomatik ayarlanır.</p>
-            <label data-i18n="motion.camera">Kamera açısı</label>
-            <div class="chips" id="mb-cameras" role="group" aria-label="Kamera açısı" data-i18n-aria-label="motion.camera"></div>
-            <label data-i18n="motion.worldLabel">Dünya</label>
-            <div class="chips" id="mb-layouts" role="group" aria-label="Dünya" data-i18n-aria-label="motion.worldLabel"></div>
-            <label data-i18n="motion.objects">Nesneler videoda neye dönüşsün?</label>
-            <p class="muted motion-robot-note" data-i18n="motion.objectsHint">Robot videosundan sadece hareket ve kamera alınır. Buraya yazdıkların, kayıtta robotun yaptığı hareketlerle birlikte prompt'a eklenir.</p>
-            <div class="mb-objects" id="mb-objects"></div>
-            <button type="button" class="btn-secondary" id="mb-prompt-add" data-i18n="motion.promptAdd" disabled>Hareketleri prompt'a ekle</button>
-            <p class="muted motion-robot-keys" data-i18n="motion.robotKeys">WASD / oklar: yürü · Shift: koş · Zemine tıkla: oraya yürü (çift tık: koşarak) · Engellere yürüyünce zıplar, atlar ya da eğilir · E: otur / kalk · C: çömel</p>
-            <p class="muted motion-robot-credit" data-i18n="motion.robotCredit">MotionBricks: NVIDIA (Open Model Agreement) · tarayıcı portu: townbox (Apache-2.0) · robot: Unitree (BSD-3). Model ilk açılışta ~369 MB iner ve tarayıcıda saklanır.</p>
-          </div>
-          <div class="ios-segment v2v-kind-switch" id="v2v-kind" role="group">
-            <button type="button" class="on" data-v2v-kind="motion" aria-pressed="true" data-i18n="v2v.tabMotion">Motion transfer</button>
-            <button type="button" data-v2v-kind="swap" aria-pressed="false" data-i18n="v2v.tabSwap">Karakter / Nesne</button>
-          </div>
-          <p class="muted mode-hint" id="v2v-hint-motion" data-i18n="hint.v2v">Motion Transfer: kaynak video hareket ve kamera için referanstır. FaceSwap açıkken yüz görseli, prompt yazsan da yüz değiştirmek için kullanılır.</p>
-          <p class="muted mode-hint hidden" id="v2v-hint-swap" data-i18n="hint.v2vSwap">Objects swap: kaynak videodaki sahne, kamera ve hareket korunur; prompt’ta adını verdiğin kişi veya nesne eklediğin görseldekiyle değiştirilir. Character Swap LoRA otomatik açılır.</p>
-          <label id="v2v-swap-model-field" class="hidden"><span data-i18n="v2v.swapModel">Character Swap modeli</span>
-            <select id="v2v-swap-model"><option value="character-swap">Akatz · V1</option><option value="character-swap-v15">Akatz · V1.5</option></select>
-            <small class="muted" data-i18n="v2v.swapModelHint">Model seçince Karakter / Nesne modu açılır; normal FaceSwap ayrıdır.</small>
-          </label>
-          <label class="file-pick v2v-drop" id="v2v-video-pick">
-            <input type="file" id="v2v-video-files" class="file-pick-input" accept="video/*" />
-            <span class="v2v-drop-icons" aria-hidden="true">
-              <span class="v2v-drop-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M4 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2.5l4-2.5v12l-4-2.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg></span>
-            </span>
-            <strong class="v2v-drop-title" id="v2v-motion-label" data-i18n="v2v.motion">Hareketi çıkarmak için referans video ekle</strong>
-            <span class="v2v-drop-sub" data-i18n="v2v.videoLimit">Video süresi: 4–60 sn · çıktı kare ızgarasına oturur</span>
-            <span class="file-pick-name" data-i18n-empty="pick.none">Seçilmedi</span>
-          </label>
-          <div class="ref-thumbs" id="v2v-video-thumbs"></div>
-          <label class="file-pick v2v-drop">
-            <input type="file" id="v2v-image-files" class="file-pick-input" accept="image/*" multiple />
-            <span class="v2v-drop-icons" aria-hidden="true">
-              <span class="v2v-drop-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0z"/></svg></span>
-              <span class="v2v-drop-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M9 3 4 6l2 5 2-1v11h8V10l2 1 2-5-5-3a3 3 0 0 1-6 0z"/></svg></span>
-              <span class="v2v-drop-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 2.3L5.6 7.8 12 11.3l6.4-3.5z"/></svg></span>
-            </span>
-            <strong class="v2v-drop-title" id="v2v-look-label" data-i18n="v2v.look">Karakter, ürün veya kıyafet ekle</strong>
-            <span class="v2v-drop-sub" data-i18n="v2v.imageLimit">En fazla 9 görsel</span>
-            <span class="file-pick-name" data-i18n-empty="pick.none">Seçilmedi</span>
-          </label>
-          <div class="ref-thumbs" id="v2v-image-thumbs"></div>
-          <div id="v2v-character-lock-box" class="hidden">
-            <label class="check"><input type="checkbox" id="v2v-character-lock" /> <span data-i18n="v2v.characterLock">Karakter kilidi</span></label>
-            <p class="muted" id="v2v-character-lock-note" data-i18n="v2v.characterLockHint">Açıkken video taranır. Değiştirilecek karakteri seç; yalnızca o karakter değişir.</p>
-            <div class="face-lock-row" id="v2v-character-lock-faces"></div>
-          </div>
-          <label class="check" id="v2v-face-swap-option"><input type="checkbox" id="v2v-face-swap" checked /> <span>Face Swap</span></label>
-          <div id="v2v-face-lock-box">
-            <label class="check"><input type="checkbox" id="v2v-face-lock" /> <span data-i18n="v2v.faceLock">Yüz kilidi</span></label>
-            <p class="muted" id="v2v-face-lock-note" data-i18n="v2v.faceLockHint">Açıkken video taranır. Değiştirilecek yüzü seç; yalnızca o yüz değişir.</p>
-            <div class="face-lock-row" id="v2v-face-lock-faces"></div>
-          </div>
-          <label class="check"><input type="checkbox" id="v2v-include-audio" checked /> <span id="v2v-audio-label">Videonun orijinal sesini koru</span></label>
-          <label class="check" data-i18n-title="v2v.continuumHint" title="Parçalar ayrı işler yerine tek Continuum çalışmasında üretilir; her parça öncekinin son karelerini bağlam olarak görür. Deneysel."><input type="checkbox" id="v2v-continuum" /> <span data-i18n="v2v.continuum">Parçaları Continuum ile birleştir (deneysel)</span></label>
         </div>
 
         <div id="panel-mode-cinema" class="hidden">
@@ -419,10 +300,10 @@
         <div id="panel-workspace-game" class="game-panel hidden">
           <p class="gs-note" data-i18n="game.identityNote">H3 karakterin kimliğini, kıyafetini, renklerini ve elindeki nesneleri korumaya çalışır; bu garanti değildir. Sonucu önizlemede kontrol et.</p>
           <label data-i18n="game.character">Karakter görseli</label>
-          <label class="file-pick v2v-drop" id="gs-drop">
+          <label class="file-pick game-drop" id="gs-drop">
             <input type="file" id="gs-file" class="file-pick-input" accept="image/*" />
-            <span class="v2v-drop-title" data-i18n="game.dropTitle">Karakter görselini bırak veya seç</span>
-            <span class="v2v-drop-sub" data-i18n="game.dropSub">Tek karakter, tam boy; yandan görünüş en iyi sonucu verir</span>
+            <span class="game-drop-title" data-i18n="game.dropTitle">Karakter görselini bırak veya seç</span>
+            <span class="game-drop-sub" data-i18n="game.dropSub">Tek karakter, tam boy; yandan görünüş en iyi sonucu verir</span>
           </label>
           <div class="gs-ref hidden" id="gs-ref" title="Değiştirmek için yeni görseli buraya bırak" data-i18n-title="game.refReplace">
             <img id="gs-ref-img" alt="" />
@@ -500,102 +381,18 @@
     </section>
 
     <section class="zone zone-player panel player">
-      <div class="motion-view-switch" id="motion-view" role="tablist" data-view="workspace" aria-label="Oynatıcı görünümü" data-i18n-aria-label="motion.viewAria">
-        <button type="button" role="tab" class="on" id="motion-view-workspace" data-motion-view="workspace" aria-selected="true" aria-controls="player-stage" tabindex="0">
-          <span class="mv-rec" aria-hidden="true"></span><span data-i18n="motion.viewWorkspace">Çalışma alanı</span>
-        </button>
-        <button type="button" role="tab" id="motion-view-result" data-motion-view="result" aria-selected="false" aria-controls="player-stage" tabindex="-1">
-          <span data-i18n="motion.viewResult">Sonuç</span><span class="mv-badge" id="motion-view-badge"></span>
-        </button>
-        <span class="sr-only" id="motion-view-live" role="status" aria-live="polite"></span>
-      </div>
       <div class="player-stage" id="player-stage">
         <button type="button" class="player-nav player-nav-next hidden" id="btn-player-next" title="Sonraki video" aria-label="Sonraki video" data-i18n-title="ui.btn-player-next.title" data-i18n-aria-label="ui.btn-player-next.aria-label">‹</button>
         <button type="button" class="player-close hidden" id="btn-player-close" title="Aktif üretimi kapat">×</button>
         <video id="player" controls playsinline></video>
-        <div id="welcome-splash" class="welcome-splash" hidden aria-hidden="true">
-          <video id="welcome-splash-video" playsinline preload="auto" disablepictureinpicture></video>
-        </div>
         <button type="button" class="player-nav player-nav-prev hidden" id="btn-player-prev" title="Önceki video" aria-label="Önceki video" data-i18n-title="ui.btn-player-prev.title" data-i18n-aria-label="ui.btn-player-prev.aria-label">›</button>
         <div class="player-empty muted" id="player-empty">Henüz video yok</div>
         <div class="player-empty-hint muted" id="player-empty-hint" data-i18n="player.emptyHint">Write a prompt and press Generate — the video shows up here.</div>
-        <div class="mv-empty mv-result-empty" id="mv-result-empty">
-          <strong data-i18n="motion.resultEmptyTitle">Henüz sonuç yok</strong>
-          <span id="mv-result-empty-body"></span>
-        </div>
-        <div class="mb-stage hidden" id="mb-stage">
-          <div class="mb-frame" id="mb-frame"></div>
-          <div class="mb-status" id="mb-status" role="status" aria-live="polite"></div>
-          <div class="mb-take-retry hidden" id="mb-take-retry" role="group">
-            <span id="mb-take-retry-msg"></span>
-            <button type="button" class="mb-btn" id="mb-take-upload" data-i18n="motion.takeRetry">Tekrar yükle</button>
-            <button type="button" class="mb-btn" id="mb-take-download" data-i18n="motion.takeDownload">Kaydı indir</button>
-            <button type="button" class="mb-btn" id="mb-take-discard" data-i18n="motion.takeDiscard">Kaydı sil</button>
-          </div>
-          <div class="mb-review hidden" id="mb-review" role="dialog" aria-label="Kaydı izle" data-i18n-aria-label="motion.reviewTitle">
-            <video id="mb-review-video" controls loop playsinline></video>
-            <div class="mb-review-bar">
-              <span id="mb-review-msg"></span>
-              <button type="button" class="mb-btn" id="mb-review-prompt" data-i18n="motion.promptAdd" disabled>Hareketleri prompt'a ekle</button>
-              <button type="button" class="mb-btn" id="mb-review-retake" data-i18n="motion.reviewRetake">Yeniden çek</button>
-              <button type="button" class="mb-btn on" id="mb-review-keep" data-i18n="motion.reviewKeep">Bu kaydı kullan</button>
-            </div>
-          </div>
-          <div class="mb-hud">
-            <div class="mb-hud-top">
-              <span class="mb-rec hidden" id="mb-rec"><i></i><span id="mb-rec-time">0.0</span></span>
-              <span class="mb-hud-spacer"></span>
-              <button type="button" class="mb-btn hidden" id="mb-watch" data-i18n="motion.reviewTitle">Kaydı izle</button>
-              <button type="button" class="mb-btn" id="mb-camera" data-i18n="motion.robotCamera" title="Kamerayı robotun arkasına al" data-i18n-title="motion.robotCameraTitle">Kamera</button>
-              <button type="button" class="mb-btn" id="mb-restart" data-i18n="motion.robotRestart" title="Robotu başlangıç noktasına döndür" data-i18n-title="motion.robotRestartTitle">Baştan</button>
-              <button type="button" class="mb-btn" id="mb-fullscreen" data-i18n="motion.fullscreen">Tam ekran</button>
-            </div>
-            <div class="mb-hud-bottom">
-              <div class="mb-gaits" id="mb-gaits" role="group" aria-label="Yürüyüş stili" data-i18n-aria-label="motion.gaits"></div>
-              <div class="mb-actions">
-                <button type="button" class="mb-btn" id="mb-run" aria-pressed="false" data-i18n="motion.robotRun">Koş</button>
-                <button type="button" class="mb-btn" id="mb-interact" data-i18n="motion.robotInteract" title="Yakındaki nesneyle etkileş: otur / kalk" data-i18n-title="motion.robotInteractTitle">Etkileşim</button>
-                <button type="button" class="mb-btn mb-record" id="mb-record" disabled>● Start recording</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="mb-stage sk-stage hidden" id="sk-stage">
-          <div class="sk-board" id="sk-board"><canvas id="sk-canvas"></canvas></div>
-          <div class="mb-hud">
-            <div class="mb-hud-top">
-              <div class="mb-gaits" role="group" aria-label="Araç" data-i18n-aria-label="sketch.tools">
-                <button type="button" class="mb-btn on" data-sk-tool="pen" data-i18n="sketch.pen">Kalem</button>
-                <button type="button" class="mb-btn" data-sk-tool="eraser" data-i18n="sketch.eraser">Silgi</button>
-              </div>
-              <div class="mb-gaits" role="group" aria-label="Kalınlık" data-i18n-aria-label="sketch.size">
-                <button type="button" class="mb-btn" data-sk-size="4" data-i18n="sketch.thin">İnce</button>
-                <button type="button" class="mb-btn on" data-sk-size="10" data-i18n="sketch.medium">Orta</button>
-                <button type="button" class="mb-btn" data-sk-size="24" data-i18n="sketch.thick">Kalın</button>
-              </div>
-              <span class="mb-hud-spacer"></span>
-              <button type="button" class="mb-btn" id="sk-undo" data-i18n="sketch.undo">Geri al</button>
-              <button type="button" class="mb-btn" id="sk-clear" data-i18n="sketch.clear">Temizle</button>
-              <button type="button" class="mb-btn" id="sk-fullscreen" data-i18n="motion.fullscreen">Tam ekran</button>
-            </div>
-            <div class="mb-hud-bottom">
-              <div class="mb-gaits sk-colors" id="sk-colors" role="group" aria-label="Renk" data-i18n-aria-label="sketch.color"></div>
-            </div>
-          </div>
-        </div>
-        <div class="mb-stage mv-ref-stage hidden" id="mv-ref-stage">
-          <video id="mv-ref-video" muted loop playsinline preload="metadata" controls></video>
-          <span class="mv-ref-tag" id="mv-ref-tag"></span>
-          <div class="mv-empty" id="mv-ref-empty">
-            <strong data-i18n="motion.refEmptyTitle">Henüz referans video yok</strong>
-            <span data-i18n="motion.refEmptyBody">Soldaki panelden 4–60 sn'lik bir video ekle; hareketi burada önizlersin.</span>
-          </div>
-        </div>
         <div class="mb-stage gs-stage hidden" id="gs-stage">
           <div class="gs-view" id="gs-view" data-bg="checker">
             <canvas id="gs-canvas" class="hidden"></canvas>
             <img id="gs-mask-img" class="hidden" alt="Maske önizlemesi" title="Tam boyutta aç" data-i18n-title="game.maskOpen" />
-            <div class="mv-empty gs-empty" id="gs-empty">
+            <div class="gs-empty" id="gs-empty">
               <strong data-i18n="game.emptyTitle">Henüz sprite yok</strong>
               <span id="gs-empty-body"></span>
             </div>
@@ -821,7 +618,6 @@
         <div class="chips prod-lane-tabs" id="prod-lane-tabs" role="tablist" aria-label="Üretim sekmesi" data-i18n-aria-label="ui.prod-lane-tabs.aria-label">
           <button type="button" class="chip on" data-lane="scene" id="prod-lane-scene">Sahne</button>
           <button type="button" class="chip" data-lane="director" id="prod-lane-director">Direktör</button>
-          <button type="button" class="chip" data-lane="motion" id="prod-lane-motion">Motion</button>
         </div>
         <div class="job-queue">
           <div class="job-queue-head">Kuyruk</div>
@@ -841,7 +637,6 @@
     </section>
   </main>
 
-  <button type="button" class="director-llm-tab menu-btn" id="btn-director-llm-tab" aria-expanded="false" aria-controls="director-dock">H3 Director</button>
   <div class="director-backdrop hidden" id="director-backdrop"></div>
   <section class="director size-md" id="director-dock" aria-hidden="true">
     <div class="director-head">
@@ -1090,7 +885,6 @@
         <li data-completed="true"><strong data-i18n="roadmap.prompts">Prompt Kütüphanesi</strong><p data-i18n="roadmap.promptsDetail">İlk sürüm tamamlandı. Kategoriler, önizleme kartları ve yerel kayıt.</p></li>
         <li><strong data-i18n="roadmap.continuum">Continuum güvenilirliği</strong><p data-i18n="roadmap.continuumDetail">Son doğrulanan parçadan devam etme ve uzun üretimlerde görüntü ile ses tutarlılığı.</p></li>
         <li><strong data-i18n="roadmap.director">Direktör ve storyboard</strong><p data-i18n="roadmap.directorDetail">Onaylı çekimler, take seçimi ve poz, hareket, kostüm referans kartları.</p></li>
-        <li><strong data-i18n="roadmap.motion">Motion hedef seçimi</strong><p data-i18n="roadmap.motionDetail">Yüzü veya nesneyi kareden seçme ve takibi önizleme.</p></li>
       </ul>
     </section>
     <section class="roadmap-group" aria-labelledby="roadmap-medium">
@@ -1211,8 +1005,8 @@
         <p id="music-video-status" role="status" aria-live="polite"></p>
       </section>
       <section class="zone zone-player panel player">
-        <div class="motion-view-switch" id="music-video-view" role="tablist" data-view="workspace" aria-label="Performans önizlemesi">
-          <button type="button" role="tab" class="on" data-music-view="workspace" aria-selected="true" aria-controls="music-video-stage" tabindex="0"><span class="mv-rec" aria-hidden="true"></span><span data-music-text="workspace">Çalışma alanı</span></button>
+        <div class="view-switch" id="music-video-view" role="tablist" data-view="workspace" aria-label="Performans önizlemesi">
+          <button type="button" role="tab" class="on" data-music-view="workspace" aria-selected="true" aria-controls="music-video-stage" tabindex="0"><span data-music-text="workspace">Çalışma alanı</span></button>
           <button type="button" role="tab" data-music-view="result" aria-selected="false" aria-controls="music-video-stage" tabindex="-1"><span data-music-text="result">Sonuç</span></button>
         </div>
         <div class="player-stage" id="music-video-stage">
@@ -1941,7 +1735,7 @@
           <label><span id="h3-unet-label">Diffusion · FL2VA (Yeni video / Continue)</span>
             <select id="h3-unet"></select>
           </label>
-          <label><span id="h3-unet-ref-label">Diffusion · Ref2VA (Referans / Yüz / V2V)</span>
+          <label><span id="h3-unet-ref-label">Diffusion · Ref2VA (Referans / Yüz)</span>
             <select id="h3-unet-ref2va"></select>
           </label>
           <label><span id="h3-clip-label">CLIP / Text encoder</span>
@@ -2111,7 +1905,6 @@
   <script src="/static/prompt-library.js?v=4" charset="utf-8"></script>
   <script src="/static/roadmap-map.js?v=3" charset="utf-8"></script>
   <script src="/static/app.js?v=cineangle2" charset="utf-8"></script>
-  <script src="/static/welcome-splash.js?v=1" charset="utf-8"></script>
   <script src="/static/music-timeline.js?v=16" charset="utf-8"></script>
   <script src="/static/music-video.js?v=mv-tail2" charset="utf-8"></script>
   <script src="/static/lora-access.js?v=film1" charset="utf-8"></script>
@@ -2124,8 +1917,6 @@
   <script src="/static/build-planner.js?v=1"></script>
   <script src="/static/video-labels.js?v=1"></script>
   <script src="/static/video-upscale.js?v=3"></script>
-  <script src="/static/motion-sketch.js?v=6"></script>
-  <script src="/static/motion-robot.js?v=9"></script>
   <script src="/static/scene-selectors.js?v=9"></script>
   <script src="/static/scene-settings.js?v=3"></script>
   <script src="/static/autotune.js?v=4"></script>

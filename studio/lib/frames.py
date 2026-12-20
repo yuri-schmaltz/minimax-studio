@@ -111,7 +111,7 @@ def extract_audio(video_path: Path, out_path: Path) -> Path:
     ])
     if r.returncode != 0 or not out_path.exists() or out_path.stat().st_size < 1024:
         detail = ((r.stderr or r.stdout or "")[-500:]).strip()
-        raise RuntimeError(f"could not extract the motion audio: {detail or 'no audio track'}")
+        raise RuntimeError(f"could not extract the clip audio: {detail or 'no audio track'}")
     return out_path
 
 

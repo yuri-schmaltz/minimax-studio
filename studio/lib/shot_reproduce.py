@@ -18,8 +18,7 @@ OUTPUT_KEYS = {
     'audio_stripped', 'audio_strip_error', 'original_audio_applied', 'short_clip_trimmed',
     'queue_position',
     'continuum_chunk', 'continuum_chunk_total', '_continuum_last_step',
-    '_continuum_step_max', 'motion_long_merge', 'motion_long_error',
-    'motion_long_result_id', 'identity_anchor', 'reproduce_of',
+    '_continuum_step_max', 'reproduce_of',
 }
 
 
@@ -73,7 +72,7 @@ def clone(source, *, single_scene=True):
         raise ValueError('The previous render has no settings record; it cannot be rendered again with the same settings.')
     if any(not (original.get('h3_models') or {}).get(k) for k in ('unet', 'clip', 'vae', 'audio_vae')):
         raise ValueError('The previous render has no model record; it was not swapped for the current models.')
-    if original.get('mode') not in ('t2v', 'ref', 'face', 'continue', 'face_continue', 'continuum', 'v2v'):
+    if original.get('mode') not in ('t2v', 'ref', 'face', 'continue', 'face_continue', 'continuum'):
         raise ValueError('This render type does not support repeating a single scene.')
     if not original.get('acceleration_settings'):
         raise ValueError('The older render did not save its acceleration settings; it cannot be repeated exactly.')

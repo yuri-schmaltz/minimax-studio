@@ -25,19 +25,17 @@ import psutil  # Moved from _acquire_single_instance for consistency
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, PrivateAttr, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 # Optional progress sink for /api/director/chat/stream (thinking deltas)
 _director_progress: contextvars.ContextVar = contextvars.ContextVar(
     "director_progress", default=None
 )
 
-from lib import h3_enhancements, continuum, video_labels, video_upscale, native_continuation, motion_long, face_crop
+from lib import h3_enhancements, continuum, video_labels, video_upscale, native_continuation
 from lib import access_token
 from lib import local_quality
 from lib import h3_acceleration, render_control, diagnostics
-from lib import motionbricks
-from lib import sketch
 from lib import shot_reproduce
 from lib import decode_recovery
 from lib import backdrop as chroma_backdrop
@@ -52,7 +50,6 @@ from lib.comfy import (
     detect_h3_tae,
     detect_vfi_model,
     enhance_ref_prompt,
-    enhance_video_ref_prompt,
     MULTISHOT_MAX_SHOTS,
 )
 from lib import look_sheets
@@ -152,7 +149,6 @@ CLIPS = DATA / "clips"
 FRAMES = DATA / "frames"
 GALLERY = DATA / "gallery"
 REFS = DATA / "refs"
-REF_VIDEOS = DATA / "ref_videos"
 REF_AUDIOS = DATA / "ref_audio"
 MUSIC = DATA / "music"
 CINEMA_FINALS = DATA / "cinema_finals"
@@ -570,7 +566,7 @@ def _with_lora_preset(
 def _graph_for_mode(mode: str) -> str:
     return (
         "ref2va"
-        if (mode or "").lower() in ("ref", "face", "v2v", "face_continue", "audio_continue")
+        if (mode or "").lower() in ("ref", "face", "face_continue", "audio_continue")
         else "fl2va"
     )
 
@@ -653,10 +649,6 @@ def _lora_src_for_shot(body: Any, bound: Optional[dict[str, Any]], mode: str):
     if requested and not chosen:
         raise HTTPException(400, {"code": "lora.noCompatibleSelection"})
     if chosen:
-        if any(spec.get("required_inputs") for spec in chosen.values()):
-            images = list(getattr(body, "ref_images", None) or []) + list((bound or {}).get("ref_images") or [])
-            if not getattr(body, "ref_videos", None) or not images:
-                raise HTTPException(400, {"code": "lora.swapInputs"})
         primary = next(iter(chosen.values()))
         src.lora_id = primary.get("id") or ""
         src.lora_name = "|".join(chosen)
@@ -732,10 +724,10 @@ def _lora_for_graph(job: dict) -> tuple[Optional[str], float | dict[str, float]]
     if not name:
         return None, 1.0
     mode = (job.get("mode") or "t2v").lower()
-    graph = "ref2va" if mode in ("ref", "face", "v2v", "face_continue", "audio_continue") else "fl2va"
+    graph = "ref2va" if mode in ("ref", "face", "face_continue", "audio_continue") else "fl2va"
     if job.get("scene_audio_file") and job.get("scene_audio_mode") == "reference":
         graph = "ref2va"
-    if mode == "continuum" and (job.get("ref_images") or job.get("continuum_ref_video")):
+    if mode == "continuum" and job.get("ref_images"):
         graph = "ref2va"
     usable = []
     for item in name.split("|")[:5]:
@@ -1186,7 +1178,6 @@ def _archive_job_to_gallery(job: dict) -> None:
         "height": job.get("height"),
         "mode": job.get("mode") or "t2v",
         "reproduction_snapshot": job.get('reproduction_snapshot') or shot_reproduce.snapshot(job),
-        "motion_reproduction_parts": job.get("motion_reproduction_parts"),
         "reproduce_of": job.get("reproduce_of"),
         "silent_audio": bool(job.get('silent_audio')),
         "scene_audio_file": job.get('scene_audio_file'),
@@ -1197,7 +1188,7 @@ def _archive_job_to_gallery(job: dict) -> None:
         "aspect": job.get("aspect"),
         "quality": job.get("quality"),
         **{key:job.get(key) for key in ("h3_models", "steps", "sampler", "scheduler", "lora_name", "lora_strength", "lora_strengths", "effective_lora_name", "effective_lora_strength", "effective_spectrum", "character_manifest")},
-        **{k:job.get(k) for k in ("continuum_run","continuum_prompts","continuum_chunk_seconds","first_frame_name","ref_images","continuum_base_graph","continuum_model_link","continuum_sigma_link","continuum_context","continuum_continuity","continuum_ref_assignments","continuum_reference_size","continuum_resume","continuity_method","native_context_chunks","continuum_ref_video","reference_selection","selection_reasons","reference_budget")},
+        **{k:job.get(k) for k in ("continuum_run","continuum_prompts","continuum_chunk_seconds","first_frame_name","ref_images","continuum_base_graph","continuum_model_link","continuum_sigma_link","continuum_context","continuum_continuity","continuum_ref_assignments","continuum_reference_size","continuum_resume","continuity_method","native_context_chunks","reference_selection","selection_reasons","reference_budget")},
         **{k:job.get(k) for k in ('continuation_state_key','continuation_state_frames',
                                   'continuation_source_key','continuation_context_frames')},
         "batch_index": job.get("batch_index"),
@@ -1384,8 +1375,6 @@ class GenerateBody(BaseModel):
     scene_id: Optional[str] = Field(None, max_length=64)
     take_id: Optional[str] = Field(None, max_length=64)
     music_video: Optional[MusicVideoJobInfo] = None
-    _motion_original_audio: Optional[str] = PrivateAttr(default=None)
-    _motion_driving_audio: Optional[str] = PrivateAttr(default=None)
     continuation_method: str = "standard"
     continuum_chunks: int = Field(1, ge=1, le=16)
     continuum_predecode_unload: bool = False
@@ -1394,8 +1383,6 @@ class GenerateBody(BaseModel):
     continuum_continuity: str = "balanced"
     # Spectrum runs cannot save sections, so extendable runs skip Spectrum.
     continuum_extendable: bool = True
-    # Motion Transfer through Continuum: the single reference video guides each chunk in turn.
-    continuum_video_follow: bool = False
     scene_audio_file: Optional[str] = None
     scene_audio_mode: str = "reference"
     asset_auto_match: bool = False
@@ -1413,17 +1400,10 @@ class GenerateBody(BaseModel):
     continue_from_job_id: Optional[str] = None
     first_frame_name: Optional[str] = None
     last_frame_name: Optional[str] = None
-    # "t2v" | "continue" | "ref" | "face" | "v2v"
+    # "t2v" | "continue" | "ref" | "face"
     mode: Optional[str] = None
     # Ref2VA: Comfy upload names (after /api/refs/upload)
     ref_images: Optional[list[str]] = None
-    # Ref2VA video names (after /api/refs/upload-video)
-    ref_videos: Optional[list[str]] = None
-    include_video_audio: bool = True
-    # v2v only: "motion" (default), "swap" (replace one named subject) or "face_swap" (replace the main face)
-    v2v_role: Optional[str] = None
-    # FaceSwap only: place phrase from a scanned source face, such as "person on the left".
-    face_lock: Optional[str] = Field(None, max_length=80)
     audio_continuity: bool = False
     # match = scale to gen area; max = best identity (face default)
     ref_image_size: Optional[str] = None
@@ -1454,7 +1434,7 @@ class GenerateBody(BaseModel):
         except Exception:
             return -1
 
-    @field_validator("ref_images", "ref_videos", mode="before")
+    @field_validator("ref_images", mode="before")
     @classmethod
     def _coerce_refs(cls, v):
         if v is None or v == "":
@@ -1474,28 +1454,6 @@ class ImageStudioReferenceBody(BaseModel):
     steps: int = Field(30, ge=1, le=80)
     source_image: Optional[str] = None
     negative: str = ""
-
-
-class MotionTransferLongBody(GenerateBody):
-    """Full-length Motion Transfer rendered in short GPU-safe parts."""
-
-    segment_seconds: float = Field(motion_long.SEGMENT_SECONDS, ge=2.0, le=15.0)
-    # Timed actions [{start, end?, text}] in reference-video seconds; each part gets its own.
-    beats: list[dict[str, Any]] = Field(default_factory=list, max_length=64)
-    # "parts": separate jobs joined by ffmpeg; "continuum": one native run that carries motion context across chunks.
-    join_method: str = "parts"
-
-
-class SketchVideoBody(GenerateBody):
-    """A hand drawing: H3-Image paints a finished first frame; after approval H3 animates it (I2V)."""
-
-    sketch_name: str = Field(..., min_length=1)
-    # What the drawing shows, without the client's style lock (H3-Image gets its own style line).
-    sketch_text: str = Field("", max_length=2000)
-    sketch_style: Optional[str] = None
-    sketch_fidelity: str = "balanced"
-    # Accepted from older clients and ignored: the drawing is always H3-Image's Picture 1.
-    sketch_method: str = "edit"
 
 
 class BatchBody(BaseModel):
@@ -2161,7 +2119,7 @@ async def _announce_url_when_listening() -> None:
 
 
 _announce_task: asyncio.Task | None = None
-# One id per real Studio process start; browser uses it for one-shot welcome splash.
+# One id per real Studio process start; reported in /api/health for diagnostics.
 _STARTUP_SESSION_ID = uuid.uuid4().hex
 
 
@@ -2184,7 +2142,6 @@ async def startup():
     _load_jobs()
     _load_gallery()
     _load_sessions()
-    _recover_motion_flags(_jobs)
     # Backfill: any done job with a local file → permanent gallery
     for j in _jobs:
         if j.get("status") == "done":
@@ -2618,7 +2575,7 @@ async def pause_queue(body: QueuePauseBody):
 # Copying them into every list response stalls the click that queues the next clip.
 _JOB_LIST_OMIT = frozenset({
     "reproduction_snapshot", "continuum_base_graph", "reference_manifest", "reference_selection",
-    "script", "selection_reasons", "continuum_ref_assignments", "motion_reproduction_parts",
+    "script", "selection_reasons", "continuum_ref_assignments",
 })
 
 
@@ -2951,7 +2908,6 @@ async def generate(body: GenerateBody):
         raise HTTPException(400, "Start frame not found")
     last_frame = body.last_frame_name
     ref_images = list(reference_plan["ref_images"] if reference_plan else (body.ref_images or []))
-    ref_videos = list(body.ref_videos or [])
     if body.scene_audio_file:
         from lib.scene_audio import validate_source
         try:
@@ -2970,31 +2926,14 @@ async def generate(body: GenerateBody):
     if mode in ("t2v", "new", "yeni", "i2v", "image_to_video"):
         continue_from = None
         ref_images = []
-        ref_videos = []
         if mode in ("i2v", "image_to_video") and not first_frame:
             raise HTTPException(400, "Select a start image for I2V")
         mode = "t2v"
-    elif mode in ("v2v", "video", "video_ref", "motion"):
-        mode = "v2v"
-        continue_from = None
-        first_frame = None
-        last_frame = None
-        if not ref_videos:
-            raise HTTPException(400, "Upload at least 1 motion reference video for Motion Transfer")
-        if len(ref_videos) > 3:
-            raise HTTPException(400, "At most 3 reference videos")
-        if len(ref_images) > 9:
-            raise HTTPException(400, "At most 9 reference images")
-        # In V2V a supplied picture is the target look/identity, not a loose
-        # style hint.  Keep its full reference resolution so motion video does
-        # not overpower the requested character replacement.
-        ref_image_size = "max" if ref_images else "match"
     elif mode in ("face", "yüz", "yuz", "identity"):
         mode = "face"
         continue_from = None
         first_frame = None
         last_frame = None
-        ref_videos = []
         if not ref_images:
             raise HTTPException(400, "Upload at least 1 portrait / face photo for the face reference")
         if len(ref_images) > 9:
@@ -3005,17 +2944,14 @@ async def generate(body: GenerateBody):
         continue_from = None
         first_frame = None
         last_frame = None
-        if not ref_images and not ref_videos and not (body.scene_audio_file and body.scene_audio_mode == "reference"):
-            raise HTTPException(400, "Upload at least 1 image or video as a reference")
+        if not ref_images and not (body.scene_audio_file and body.scene_audio_mode == "reference"):
+            raise HTTPException(400, "Upload at least 1 image as a reference")
         if len(ref_images) > 9:
             raise HTTPException(400, "At most 9 reference images")
-        if len(ref_videos) > 3:
-            raise HTTPException(400, "At most 3 reference videos")
         ref_image_size = ref_image_size or "match"
     elif mode in ("continue", "devam") or continue_from:
         mode = "continue"
         last_frame = None
-        ref_videos = []
         # A continue is last-frame I2V.  Never carry a generic/style picture
         # into it: Ref2VA may otherwise literalize that picture as a poster,
         # background person, or picture-in-picture.  Only an explicitly tagged
@@ -3071,7 +3007,6 @@ async def generate(body: GenerateBody):
         mode = "t2v"
         continue_from = None
         ref_images = []
-        ref_videos = []
 
     cinema_bound = reference_plan or cinema.bind_prompt(body.prompt, existing_refs=ref_images)
     if reference_plan:
@@ -3088,13 +3023,9 @@ async def generate(body: GenerateBody):
     if mode == "face":
         ref_role = "face"
         ref_image_size = "max" if (ref_image_size or "max") == "max" else "match"
-    elif mode in ("ref", "v2v"):
-        ref_role = "motion" if mode == "v2v" else "general"
+    elif mode == "ref":
+        ref_role = "general"
         ref_image_size = "max" if ref_image_size == "max" else "match"
-        if mode == "v2v" and (body.v2v_role or "").strip().lower() == "face_swap":
-            ref_images = [await _face_swap_reference(name) for name in ref_images]
-            # A head crop downscaled to the output size loses the facial detail the swap copies.
-            ref_image_size = "max"
     elif mode == "continue" and ref_images:
         ref_role = "face"
         ref_image_size = ref_image_size or "max"
@@ -3131,24 +3062,12 @@ async def generate(body: GenerateBody):
         prompt_txt = enhance_ref_prompt(
             prompt_txt, n_images=len(ref_images), role="face"
         )
-    elif mode in ("ref", "v2v"):
-        v2v_role = (body.v2v_role or "").strip().lower() if mode == "v2v" else ""
-        swap = v2v_role in ("swap", "face_swap")
-        if not swap:
-            prompt_txt = enhance_ref_prompt(
-                prompt_txt,
-                n_images=len(ref_images),
-                role=("asset_new" if mode == "ref" and reference_plan and reference_plan["hits"] else
-                      "face" if mode == "v2v" and ref_images and not (reference_plan and reference_plan["hits"]) else "general"),
-            )
-        if ref_videos:
-            prompt_txt = enhance_video_ref_prompt(
-                prompt_txt,
-                n_videos=len(ref_videos),
-                role=v2v_role if swap else "motion",
-                n_images=len(ref_images),
-                face_target=_face_lock_target(body.face_lock) if v2v_role in ("face_swap", "swap") else "",
-            )
+    elif mode == "ref":
+        prompt_txt = enhance_ref_prompt(
+            prompt_txt,
+            n_images=len(ref_images),
+            role=("asset_new" if reference_plan and reference_plan["hits"] else "general"),
+        )
     # face_continue: enhance at run time (needs last-frame picture count)
     # Silent → lock; otherwise upgrade bare [English] lines to <d>…</d>
     prompt_txt = apply_audio_policy(
@@ -3166,11 +3085,7 @@ async def generate(body: GenerateBody):
     if body.continuation_method not in ('standard','continuum'):
         raise HTTPException(400, 'Unknown continuation method')
     if body.continuation_method == 'continuum':
-        follow_video = bool(body.continuum_video_follow and mode == "v2v" and len(ref_videos) == 1
-                            and not continue_from)
-        if follow_video and ref_images:
-            prompt_txt = continuum.align_reference_labels(prompt_txt, ref_images, ref_images)
-        if body.duration < 4 or body.duration > 15 or (ref_videos and not follow_video):
+        if body.duration < 4 or body.duration > 15:
             raise HTTPException(400, 'Continuum supports 4–15 second chunks; external media is not supported in this first integration')
         async with httpx.AsyncClient(timeout=5) as client:
             response = await client.get(f"{COMFY_URL}/object_info")
@@ -3216,15 +3131,6 @@ async def generate(body: GenerateBody):
             if native_parent:
                 raise HTTPException(409, 'Pre-VAE unload is available for full Continuum runs')
             continuum_data['continuum_predecode_unload'] = True
-        if follow_video:
-            continuum_data['continuum_ref_video'] = ref_videos[0]
-            optional = info.get(continuum.SAMPLER, {}).get("input", {}).get("optional", {})
-            audio_fields = _motion_continuum_audio(
-                body._motion_driving_audio, body._motion_original_audio,
-                "driving_audio" in optional and "audio_vae" in optional)
-            if audio_fields.get("continuum_driving_audio"):
-                silent = False
-            continuum_data.update(audio_fields)
         if parent:
             continuum_data.update({key:parent[key] for key in (
                 'continuum_base_graph','continuum_model_link','continuum_sigma_link') if key in parent})
@@ -3286,7 +3192,7 @@ async def generate(body: GenerateBody):
             continuum_data['reference_manifest'] = [
                 rows_by_file.get(f, {"file": f}) for f in take_refs
             ] or continuum_data.get('reference_manifest')
-        elif not follow_video:
+        else:
             # New Continuum take: plan each section independently (do not broadcast all angles).
             section_bound = []
             for seg in new_prompts:
@@ -3352,24 +3258,19 @@ async def generate(body: GenerateBody):
         "last_frame_name": last_frame,
         "ref_images": ref_images,
         "reference_manifest": continuum_data.get("reference_manifest") or (
-            reference_plan["rows"] if reference_plan and (
-                (body.v2v_role or "").strip().lower() != "face_swap" or reference_plan["hits"]
-            ) else None
+            reference_plan["rows"] if reference_plan else None
         ),
         "reference_selection": continuum_data.get("reference_selection") or (
             (reference_plan or {}).get("reference_selection") if reference_plan else None
         ),
         "selection_reasons": (reference_plan or {}).get("selection_reasons") if reference_plan else None,
         "reference_budget": (reference_plan or {}).get("budget") if reference_plan else None,
-        "ref_videos": ref_videos,
         "scene_audio_file": body.scene_audio_file,
         "music_video": body.music_video.model_dump() if body.music_video else None,
         "scene_audio_mode": body.scene_audio_mode if body.scene_audio_file else None,
-        "include_video_audio": bool(body.include_video_audio),
         "audio_continuity": bool(body.audio_continuity),
         "ref_image_size": ref_image_size,
         "ref_role": ref_role,
-        "v2v_role": ((body.v2v_role or "").strip().lower() or None) if mode == "v2v" or ref_videos and mode == "continuum" else None,
         "progress": 0,
         "progress_label": "queued",
         "error": None,
@@ -3380,10 +3281,9 @@ async def generate(body: GenerateBody):
         "purpose": purpose,
         "sage_attention": _sage_mode(body),
         "lane": "director" if (body.lane or "").strip().lower() == "director" else (
-            "game" if (body.lane or "").strip().lower() == "game" else (
-                "motion" if mode in MOTION_MODES or (body.lane or "").strip().lower() == "motion" else "scene")),
+            "game" if (body.lane or "").strip().lower() == "game" else "scene"),
         "prompt_rewritten": bool(body.prompt_rewriter_enabled),
-        "h3_models": h3_models.resolve("ref2va" if audio_reference or (mode == 'continuum' and (ref_images or ref_videos)) else h3_models.graph_for_mode(mode)),
+        "h3_models": h3_models.resolve("ref2va" if audio_reference or (mode == 'continuum' and ref_images) else h3_models.graph_for_mode(mode)),
         "post_pass": _normalize_post_pass(getattr(body, "post_pass", None)),
         "local_quality_version": local_quality.VERSION,
         "fast_preview": bool(body.fast_preview),
@@ -3401,383 +3301,8 @@ async def generate(body: GenerateBody):
         size=f"{w}x{h}",
         silent=silent,
         refs=len(ref_images),
-        videos=len(ref_videos),
     )
     return job
-
-
-_FACE_LOCK_WORDS = re.compile(r"^[A-Za-z0-9 ,.'/-]+$")
-FACE_LOCKS = DATA / "face_locks"
-
-
-def _face_lock_target(value: Optional[str]) -> str:
-    text = " ".join(str(value or "").split())
-    if not text or len(text) > 80 or not _FACE_LOCK_WORDS.fullmatch(text):
-        return ""
-    return text
-
-
-class FaceLockBody(BaseModel):
-    video: str = Field(..., min_length=1, max_length=240)
-
-
-@app.post("/api/face-lock/scan")
-async def face_lock_scan(body: FaceLockBody):
-    """Find the distinct faces in a Motion reference so FaceSwap can lock one of them."""
-    source = _ref_video_path(body.video)
-    stamp = hashlib.sha256(f"{source}:{source.stat().st_mtime_ns}:{source.stat().st_size}:face-lock-v2".encode()).hexdigest()[:16]
-    folder = FACE_LOCKS / stamp
-    meta_path = folder / "meta.json"
-    if meta_path.is_file():
-        try:
-            return json.loads(meta_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            pass
-    found = await asyncio.to_thread(face_crop.scan_video_faces, source, DATA / "models", folder)
-    payload = {
-        "video": Path(body.video).name,
-        "faces": [{**face, "url": f"/api/face-lock/{stamp}/{face['file']}"} for face in found],
-    }
-    folder.mkdir(parents=True, exist_ok=True)
-    meta_path.write_text(json.dumps(payload), encoding="utf-8")
-    return payload
-
-
-@app.get("/api/face-lock/{stamp}/{filename}")
-async def face_lock_preview(stamp: str, filename: str):
-    if not re.fullmatch(r"[a-f0-9]{16}", stamp) or not re.fullmatch(r"f\d+\.jpg", filename):
-        raise HTTPException(404, "no face")
-    path = FACE_LOCKS / stamp / filename
-    if not path.is_file():
-        raise HTTPException(404, "no face")
-    return FileResponse(path, media_type="image/jpeg")
-
-
-async def _face_swap_reference(name: str) -> str:
-    """Head crop of a reference still, so the swap takes the face and not the still's scene."""
-    safe = Path(str(name or "")).name
-    if safe.endswith("_face.png"):
-        return name
-    source = next((folder / safe for folder in (COMFY_INPUT, REFS) if safe and (folder / safe).is_file()), None)
-    if source is None:
-        return name
-    out = REFS / f"{Path(safe).stem}_face.png"
-    try:
-        if not out.is_file():
-            if not await asyncio.to_thread(face_crop.crop_main_face, source, out, DATA / "models"):
-                return name
-        return await comfy.upload_image(out, out.name)
-    except Exception as e:
-        slog.warn("face swap crop skipped", err=e)
-        return name
-
-
-def _ref_video_path(name: str) -> Path:
-    safe = Path(str(name or "")).name
-    for folder in (COMFY_INPUT, REF_VIDEOS):
-        if safe and (folder / safe).is_file():
-            return folder / safe
-    raise HTTPException(400, "Motion reference video not found; upload the video again")
-
-
-@app.post("/api/motion-transfer/long")
-async def motion_transfer_long(body: MotionTransferLongBody):
-    """Queue Motion Transfer for the whole reference video, one short part at a time.
-
-    Part N follows slice N of the reference and starts on part N-1's boundary
-    frame; when the last part finishes the parts are joined into one clip.
-    """
-    if not body.ref_videos:
-        raise HTTPException(400, "Upload a motion reference video for Motion Transfer")
-    if len(body.ref_videos) > 1:
-        raise HTTPException(400, "Full-length Motion Transfer works with a single motion video")
-    source = _ref_video_path(body.ref_videos[0])
-    seconds = await asyncio.to_thread(motion_long.probe_seconds, source)
-    if not motion_long.MIN_SECONDS - 0.05 <= seconds <= motion_long.MAX_SECONDS + 0.5:
-        raise HTTPException(400, f"Motion video is {seconds:.1f} s — it must be 4–60 s")
-    if (body.v2v_role or "").strip().lower() == "face_swap":
-        try:
-            source_info = await asyncio.to_thread(video_labels.probe, source)
-            ratio = source_info["width"] / source_info["height"]
-        except (OSError, RuntimeError, ValueError, KeyError, ZeroDivisionError) as exc:
-            raise HTTPException(400, "Could not read the source video dimensions for FaceSwap") from exc
-        aspect = min(ASPECT_PRESETS, key=lambda key: abs(math.log(ratio / (
-            ASPECT_PRESETS[key][0] / ASPECT_PRESETS[key][1]
-        ))))
-        body = body.model_copy(update={"aspect": aspect})
-    if body.join_method not in ("parts", "continuum"):
-        raise HTTPException(400, "Unknown Motion Transfer join method")
-    try:
-        segment = motion_long.segment_choice(body.segment_seconds)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
-    # More than one part is one Continuum run: each 5 s section keeps the previous
-    # section's frames, so the join is not a hard cut.
-    windows = motion_long.plan_windows(min(seconds, motion_long.MAX_SECONDS), segment)
-    if len(windows) > 1 or body.join_method == "continuum":
-        body = body.model_copy(update={"segment_seconds": segment, "join_method": "continuum"})
-        return await _motion_transfer_continuum(body, source, seconds)
-    long_id = f"mlong-{uuid.uuid4().hex[:10]}"
-    slices = []
-    try:
-        for index, window in enumerate(windows, start=1):
-            local = REF_VIDEOS / f"{long_id}_{index}.mp4"
-            await asyncio.to_thread(motion_long.slice_reference, source, local,
-                                    window["ref_start"], window["ref_seconds"])
-            slices.append(await comfy.upload_video(local, local.name))
-    except RuntimeError as exc:
-        raise HTTPException(500, str(exc)) from exc
-    seed = body.seed if body.seed >= 0 else int(time.time() * 1000) % (2**53)
-    prompts = motion_long.part_prompts(body.prompt, body.beats, windows)
-    created = []
-    for index, (window, name) in enumerate(zip(windows, slices)):
-        part = body.model_copy(deep=True)
-        part.prompt = prompts[index]
-        part.mode = "v2v"
-        part.continuation_method = "standard"
-        part.ref_videos = [name]
-        part.duration = window["duration"]
-        part.seed = seed
-        part.continue_from_job_id = None
-        job = await generate(part)
-        # generate() clears continuation for v2v; link the part before the worker can reach it.
-        record = next((j for j in _jobs if j.get("id") == job["id"]), job)
-        record.update(
-            motion_long_id=long_id, motion_long_index=index + 1, motion_long_total=len(windows),
-            motion_long_window=window, motion_long_source=str(source), motion_long_seconds=seconds,
-            motion_long_original_audio=bool(body.include_video_audio),
-            motion_long_prompt=body.prompt, motion_long_beats=body.beats or None,
-            batch_id=long_id, batch_index=index + 1, batch_total=len(windows),
-        )
-        if created:
-            previous = windows[index - 1]
-            record["continue_from"] = created[-1]["id"]
-            record["motion_long_guide_frame"] = previous["skip"] + previous["frames"] - 1
-        created.append(record)
-    async with _lock:
-        _save_jobs()
-    slog.info("motion long queued", id=long_id, seconds=round(seconds, 2), parts=len(created))
-    return {**created[0], "jobs": created, "count": len(created),
-            "motion_long_id": long_id, "seconds": seconds}
-
-
-def _motion_continuum_audio(driving: Optional[str], original: Optional[str], supported: bool) -> dict:
-    """Prefer the soundtrack as Continuum driving audio.
-
-    A later paste plays the file at 1x across H3's longer frame grid, so the
-    mouth walks ahead of the voice. The raw file is only the fallback.
-    """
-    if driving and supported:
-        return {"continuum_driving_audio": driving}
-    if original:
-        return {"motion_original_audio": original}
-    return {}
-
-
-async def _motion_transfer_continuum(body: MotionTransferLongBody, source: Path, seconds: float) -> dict:
-    """Experimental: one Continuum run follows the reference video chunk by chunk.
-
-    Each chunk sees its own interval of the source and the previous chunk's last
-    frames as context, instead of a single boundary still.
-    """
-    try:
-        chunk = motion_long.segment_choice(body.segment_seconds)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
-    # Any length, not only 15 s: enough 5 s sections to keep the whole video.
-    covered = min(seconds, motion_long.MAX_SECONDS)
-    chunks = motion_long.cover_chunks(covered, chunk)
-    local = REF_VIDEOS / f"mcont-{uuid.uuid4().hex[:10]}.mp4"
-    try:
-        await asyncio.to_thread(motion_long.slice_reference, source, local, 0.0, covered)
-        name = await comfy.upload_video(local, local.name)
-    except RuntimeError as exc:
-        raise HTTPException(500, str(exc)) from exc
-    run = body.model_copy(deep=True)
-    if body.beats:
-        # One native run reads one prompt list; keep the timed actions in order inside it.
-        run.prompt = motion_long.part_prompts(
-            body.prompt, body.beats, [{"start_frame": 0, "frames": chunks * chunk * motion_long.FPS}])[0]
-    run.mode = "v2v"
-    run.ref_videos = [name]
-    run.duration = chunk
-    run.continuation_method = "continuum"
-    run.continuum_chunks = chunks
-    run.continuum_segment_prompts = None
-    run.continuum_video_follow = True
-    if chunks > 1:
-        # The next piece opens on the swapped tail of the piece before it.
-        # 22 frames is about 0.9 s, so the third piece re-locks and hitches.
-        # 39 frames keeps about 1.6 s of that swapped scene. Each piece stays 5 s.
-        run.continuum_continuity = "strong"
-        seam = ("The sections are one continuous shot. Cross each section boundary with the same "
-                "motion, camera, identity and lighting, and no cut, fade or jump.")
-        if seam not in run.prompt:
-            run.prompt = f"{run.prompt.rstrip()}\n\n{seam}"
-    if body.include_video_audio:
-        # Use the job-owned snapshot; removing the uploaded source must not break final audio mux.
-        run._motion_original_audio = local.name
-        if local.is_file() and await asyncio.to_thread(motion_long.has_audio, local):
-            wav = REF_AUDIOS / f"{local.stem}-drive.wav"
-            try:
-                await asyncio.to_thread(extract_audio, local, wav)
-                run._motion_driving_audio = await comfy.upload_audio(wav, wav.name)
-            except (OSError, RuntimeError) as exc:
-                slog.warn("motion driving audio unavailable", err=exc)
-    run.continue_from_job_id = None
-    run.lane = "motion"
-    job = await generate(run)
-    slog.info("motion continuum queued", id=job["id"], seconds=round(seconds, 2), chunks=chunks)
-    return {**job, "jobs": [job], "count": 1, "seconds": seconds, "join_method": "continuum"}
-
-
-_motion_long_locks: dict[str, asyncio.Lock] = {}
-
-
-def _motion_long_parts(long_id: str) -> list[dict]:
-    return sorted((j for j in _jobs if j.get("motion_long_id") == long_id and j.get("mode") != "motion_long"),
-                  key=lambda j: int(j.get("motion_long_index") or 0))
-
-
-def _set_motion_long_merge(long_id: str, state: Optional[str], error: str = "") -> None:
-    """Join state lives on every part, so the grouped card reads it from whichever part it has."""
-    for job in _motion_long_parts(long_id):
-        if state:
-            job["motion_long_merge"] = state
-        else:
-            job.pop("motion_long_merge", None)
-        if error:
-            job["motion_long_error"] = error
-        else:
-            job.pop("motion_long_error", None)
-
-
-def _recover_motion_flags(jobs: list[dict]) -> None:
-    """A restart cuts in-flight requests short; their flags must not block a retry."""
-    for job in jobs:
-        job.pop("sketch_animating", None)
-        if job.get("motion_long_merge") == "running":
-            job["motion_long_merge"] = "error"
-            job["motion_long_error"] = "Studio restarted; try joining again"
-
-
-async def _assemble_motion_long(long_id: str) -> Optional[dict]:
-    # One join per long job: a retry click during an automatic join waits and gets the same clip.
-    async with _motion_long_locks.setdefault(long_id, asyncio.Lock()):
-        return await _assemble_motion_long_locked(long_id)
-
-
-async def _assemble_motion_long_locked(long_id: str) -> Optional[dict]:
-    parts = _motion_long_parts(long_id)
-    if not parts or len(parts) != int(parts[0].get("motion_long_total") or 0):
-        return None
-    if any(j.get("status") != "done" for j in parts):
-        return None
-    existing = next((j for j in _jobs if j.get("mode") == "motion_long" and j.get("motion_long_id") == long_id), None)
-    if existing:
-        return existing
-    _set_motion_long_merge(long_id, "running")
-    _save_jobs()
-    first = parts[0]
-    source = Path(first.get("motion_long_source") or "")
-    final_id = str(uuid.uuid4())
-    out = CLIPS / f"{final_id}.mp4"
-    try:
-        paths = [await _ensure_job_video(j) for j in parts]
-        await asyncio.to_thread(
-            motion_long.assemble,
-            [(path, int(j["motion_long_window"]["skip"]), int(j["motion_long_window"]["frames"]))
-             for path, j in zip(paths, parts)],
-            out,
-            source if first.get("motion_long_original_audio") else None,
-        )
-    except Exception as exc:
-        _set_motion_long_merge(long_id, "error", str(exc)[-400:])
-        _save_jobs()
-        raise
-    _set_motion_long_merge(long_id, "done")
-    frames = sum(int(j["motion_long_window"]["frames"]) for j in parts)
-    final = {key: first.get(key) for key in (
-        "prompt", "aspect", "quality", "width", "height", "seed", "steps", "sampler", "scheduler",
-        "lora_name", "lora_strength", "lora_strengths", "effective_lora_name", "effective_lora_strength",
-        "effective_spectrum", "h3_models", "ref_images", "silent_audio", "purpose", "lane", "v2v_role")}
-    final.update(
-        id=final_id, mode="motion_long", status="done", progress=100, progress_label="done",
-        duration=max(1, round(frames / motion_long.FPS)), video_seconds=frames / motion_long.FPS,
-        created_at=first.get("created_at"), started_at=first.get("started_at"), done_at=time.time(),
-        local_path=str(out),
-        output={"filename": out.name, "subfolder": "", "type": "studio", "url": f"/api/clips/{final_id}/video"},
-        motion_long_id=long_id, motion_long_parts=[j["id"] for j in parts],
-        motion_long_seconds=first.get("motion_long_seconds"),
-        motion_reproduction_parts=[
-            {"id": part["id"], "status": "done",
-             "reproduction_snapshot": part.get("reproduction_snapshot") or shot_reproduce.snapshot(part)}
-            for part in parts
-        ],
-    )
-    if first.get("reproduce_clip_of"):
-        final["reproduce_of"] = first["reproduce_clip_of"]
-    if first.get("motion_long_prompt"):
-        final["prompt"] = first["motion_long_prompt"]
-        final["motion_long_beats"] = first.get("motion_long_beats")
-    final["download_name"] = video_download_name(final, item_id=final_id)
-    async with _lock:
-        _jobs.append(final)
-        _save_jobs()
-    try:
-        await _prepare_last_frame(final, upload=False)
-    except Exception as e:
-        final["last_frame_error"] = str(e)[-300:]
-    _archive_job_to_gallery(final)
-    slog.info("motion long joined", id=long_id, parts=len(parts), seconds=round(frames / motion_long.FPS, 2))
-    return final
-
-
-async def _maybe_finish_motion_long(job: dict) -> None:
-    long_id = job.get("motion_long_id")
-    if not long_id or job.get("mode") == "motion_long":
-        return
-    try:
-        final = await _assemble_motion_long(long_id)
-    except Exception as e:
-        slog.warn_job(job, "motion long join failed", err=e)
-        return
-    if final:
-        await _notify_job(final, "done")
-
-
-@app.post("/api/motion-transfer/long/{long_id}/assemble")
-async def motion_transfer_long_assemble(long_id: str):
-    """Retry joining a finished full-length Motion Transfer (e.g. after a restart)."""
-    try:
-        final = await _assemble_motion_long(long_id)
-    except Exception as e:
-        raise HTTPException(500, str(e)[-400:]) from e
-    if not final:
-        raise HTTPException(409, "Cannot join before all parts finish")
-    return final
-
-
-@app.post("/api/motion-transfer/long/{long_id}/resume")
-async def motion_transfer_long_resume(long_id: str):
-    """Re-queue the failed part and the parts after it; finished parts are never rendered again."""
-    if not await comfy.healthy():
-        raise HTTPException(503, "ComfyUI is not running")
-    async with _lock:
-        parts = _motion_long_parts(long_id)
-        if not parts:
-            raise HTTPException(404, "Long Motion job not found")
-        if any(j.get("status") in ("queued", "running") for j in parts):
-            raise HTTPException(409, "The parts are already queued or rendering")
-        failed = [j for j in parts if j.get("status") in ("error", "cancelled")]
-        if not failed:
-            raise HTTPException(409, "There is no failed part to resume")
-        for job in failed:
-            _reset_job_for_retry(job)
-        _set_motion_long_merge(long_id, None)
-        _save_jobs()
-    await _free_llm_for_production()
-    return {"count": len(failed), "ids": [j["id"] for j in failed]}
 
 
 def _make_native_continue(job: dict, duration: int) -> None:
@@ -4174,13 +3699,6 @@ async def delete_job(job_id: str, delete_files: bool = True):
             raise HTTPException(404, "no job")
         if job.get("status") in ("running", "queued"):
             raise HTTPException(400, "running / queued jobs cannot be deleted — Stop first")
-        long_id = job.get("motion_long_id")
-        if long_id and job.get("mode") != "motion_long" and job.get("status") == "done":
-            siblings = [j for j in _jobs if j.get("motion_long_id") == long_id]
-            joined = any(j.get("mode") == "motion_long" for j in siblings)
-            pending = any(j.get("status") in ("running", "queued") for j in siblings)
-            if pending and not joined:
-                raise HTTPException(400, "This is a full-length Motion Transfer part — you can delete it after all parts are joined")
         if job.get("status") == "done":
             try:
                 _archive_job_to_gallery(job)
@@ -4198,21 +3716,17 @@ class ClearJobsBody(BaseModel):
     # finished = error+cancelled+done; all = everything except running/queued
     scope: str = "errors"
     delete_files: bool = True
-    # Optional: only clear jobs in this lane (scene | director | motion)
+    # Optional: only clear jobs in this lane (scene | director | game)
     lane: Optional[str] = None
 
 
-JOB_LANES = ("scene", "director", "motion", "game")
-MOTION_MODES = ("v2v", "motion_long")
+JOB_LANES = ("scene", "director", "game")
 
 
 def _job_lane(job: dict) -> str:
     lane = str(job.get("lane") or "").strip().lower()
     if lane in ("director", "game"):
         return lane
-    # Older Motion Transfer records were saved with lane "scene".
-    if lane == "motion" or job.get("mode") in MOTION_MODES:
-        return "motion"
     if lane == "scene":
         return lane
     if job.get("cinema_batch") or job.get("batch_id"):
@@ -4229,7 +3743,7 @@ async def clear_jobs(body: ClearJobsBody):
         raise HTTPException(400, "scope: errors | done | finished | all")
     lane_filter = (body.lane or "").strip().lower()
     if lane_filter and lane_filter not in JOB_LANES:
-        raise HTTPException(400, "lane: scene | director | motion | game")
+        raise HTTPException(400, "lane: scene | director | game")
 
     def _match(j: dict) -> bool:
         st = j.get("status")
@@ -4338,7 +3852,7 @@ async def save_queue(body: QueueSaveBody):
     """Move the queue into a named save; the running clip is stopped and saved to render from scratch."""
     lane = (body.lane or "").strip().lower()
     if lane and lane not in JOB_LANES:
-        raise HTTPException(400, "lane: scene | director | motion | game")
+        raise HTTPException(400, "lane: scene | director | game")
     async with _lock:
         picked = [j for j in _jobs if j.get("status") in ("running", "queued")
                   and (not lane or _job_lane(j) == lane)]
@@ -4473,7 +3987,7 @@ async def image_studio_status():
     """H3-Image availability plus the Studio stills rendering or waiting."""
     missing = h3_image.missing_models(COMFY_ROOT)
     stills = [j for j in [*_jobs, *_reference_stills]
-              if j.get("mode") in ("qwen_sheet", "qwen_frame", "sketch_frame", "image_reference")]
+              if j.get("mode") in ("qwen_sheet", "qwen_frame", "image_reference")]
     active = [j for j in stills if j.get("status") == "running"]
     return {
         "available": not missing and await comfy.healthy(),
@@ -4516,136 +4030,6 @@ async def create_image_studio_reference(body: ImageStudioReferenceBody):
     _set_ref_prompt(result.get("filename") or "", prompt, "h3-image")
     result["source"] = "h3-image"
     return result
-
-
-@app.post("/api/refs/upload-video")
-async def upload_ref_video(file: UploadFile = File(...), start: Optional[float] = Form(None),
-                           end: Optional[float] = Form(None)):
-    """Upload a reference video to Studio + Comfy input/ for LoadVideo."""
-    if not await comfy.healthy():
-        raise HTTPException(503, "ComfyUI is not running — video cannot be uploaded")
-    trimming = start is not None or end is not None
-    # A selection is cut down to ≤60 s on the server, so long source files are fine.
-    limit_mb = 4096 if trimming else 200
-    orig = Path(file.filename or "ref.mp4").name
-    ext = orig.rsplit(".", 1)[-1].lower() if "." in orig else "mp4"
-    if ext not in ("mp4", "webm", "mov", "mkv"):
-        ext = "mp4"
-    rid = str(uuid.uuid4())[:12]
-    local_name = f"h3_vid_{rid}.{ext}"
-    REF_VIDEOS.mkdir(parents=True, exist_ok=True)
-    dest = REF_VIDEOS / local_name
-    size = 0
-    with dest.open("wb") as out:
-        while chunk := await file.read(8 * 1024 * 1024):
-            size += len(chunk)
-            if size > limit_mb * 1024 * 1024:
-                out.close()
-                dest.unlink(missing_ok=True)
-                raise HTTPException(400, f"video is too large (max {limit_mb} MB)"
-                                    + ("" if trimming else " — select a section of long videos"))
-            out.write(chunk)
-    if not size:
-        dest.unlink(missing_ok=True)
-        raise HTTPException(400, "empty file")
-    source_name = local_name
-    if trimming:
-        from lib.media_trim import trim_reference
-        local_name = f"h3_vid_{rid}_trim.mp4"
-        source = dest
-        try:
-            dest = await asyncio.to_thread(trim_reference, source, REF_VIDEOS / local_name, "video", start, end, 60.0)
-        except (ValueError, RuntimeError) as exc:
-            raise HTTPException(400, str(exc)) from exc
-        except Exception as exc:
-            raise HTTPException(502, "Reference trim failed") from exc
-        finally:
-            if size > 200 * 1024 * 1024:
-                source.unlink(missing_ok=True)
-                source_name = None
-    try:
-        comfy_name = await comfy.upload_video(dest, local_name)
-    except Exception as e:
-        raise HTTPException(502, f"Comfy video upload error: {e}") from e
-    return {
-        "id": rid,
-        "name": comfy_name,
-        "filename": local_name,
-        "url": f"/api/ref-videos/{local_name}",
-        "bytes": size,
-        "kind": "video",
-        "source_filename": source_name,
-        "trim": {"start": start, "end": end} if start is not None else None,
-    }
-
-
-@app.get("/motionbricks/{path:path}")
-async def motionbricks_file(path: str):
-    """Serve the MotionBricks Playground runtime from Studio's origin so the Motion tab can drive it."""
-    try:
-        cached = await motionbricks.ensure_file(path, DATA / "motionbricks")
-    except FileNotFoundError:
-        raise HTTPException(404, "not found") from None
-    except httpx.HTTPError as exc:
-        raise HTTPException(502, f"MotionBricks could not be downloaded: {exc}") from exc
-    return FileResponse(cached, media_type=motionbricks.media_type(path))
-
-
-@app.post("/api/motionbricks/take")
-async def motionbricks_take(file: UploadFile = File(...)):
-    """Turn a recorded robot take (concatenated JPEG frames at 24 fps) into a Motion Transfer reference video.
-
-    Encoding is local (ffmpeg); ComfyUI is only needed later to render, so a take is never lost to a
-    closed Comfy: the file is placed straight into Comfy's input folder, where LoadVideo reads it.
-    """
-    rid = str(uuid.uuid4())[:12]
-    REF_VIDEOS.mkdir(parents=True, exist_ok=True)
-    frames = REF_VIDEOS / f"h3_robot_{rid}.mjpeg"
-    local_name = f"h3_robot_{rid}.mp4"
-    dest = REF_VIDEOS / local_name
-    size = 0
-    try:
-        with frames.open("wb") as out:
-            while chunk := await file.read(8 * 1024 * 1024):
-                size += len(chunk)
-                if size > 600 * 1024 * 1024:
-                    raise HTTPException(400, "robot recording is too large (max 600 MB)")
-                out.write(chunk)
-        if not size:
-            raise HTTPException(400, "empty record")
-        try:
-            seconds = await asyncio.to_thread(motionbricks.encode_take, frames, dest)
-        except RuntimeError as exc:
-            raise HTTPException(502, str(exc)) from exc
-    finally:
-        frames.unlink(missing_ok=True)
-    if not motionbricks.MIN_SECONDS - 0.05 <= seconds <= motionbricks.MAX_SECONDS + 0.05:
-        dest.unlink(missing_ok=True)
-        raise HTTPException(400, f"Robot recording is {seconds:.1f} s; it must be 4–30 s")
-    comfy_name = local_name
-    if await comfy.healthy():
-        try:
-            comfy_name = await comfy.upload_video(dest, local_name)
-        except Exception as e:
-            slog.warn("robot take comfy upload failed; copying into input", err=e)
-            comfy_name = ""
-    if not comfy_name or not (COMFY_INPUT / comfy_name).is_file():
-        try:
-            COMFY_INPUT.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(dest, COMFY_INPUT / local_name)
-            comfy_name = local_name
-        except OSError as e:
-            raise HTTPException(500, f"The robot recording could not be copied to the Comfy input folder: {e}") from e
-    return {
-        "id": rid,
-        "name": comfy_name,
-        "filename": local_name,
-        "url": f"/api/ref-videos/{local_name}",
-        "bytes": dest.stat().st_size,
-        "kind": "video",
-        "seconds": seconds,
-        "source": "motionbricks",
-    }
 
 
 @app.post("/api/refs/upload-audio")
@@ -4703,15 +4087,6 @@ async def get_ref_audio(filename: str):
     return FileResponse(path)
 
 
-@app.get("/api/ref-videos/{filename}")
-async def get_ref_video(filename: str):
-    name = Path(filename).name
-    path = REF_VIDEOS / name
-    if not path.exists():
-        raise HTTPException(404, "no video")
-    return FileResponse(path, media_type="video/mp4")
-
-
 @app.get("/api/refs")
 async def list_refs():
     """Images available to H3, newest first, for the photo gallery."""
@@ -4766,20 +4141,6 @@ async def delete_ref(filename: str):
     if meta.pop(name, None) is not None:
         _save_ref_meta(meta)
     slog.info("reference image deleted", filename=name)
-    return {"ok": True, "filename": name}
-
-
-@app.delete("/api/ref-videos/{filename}")
-async def delete_ref_video(filename: str):
-    """Delete an uploaded reference video from Studio and Comfy input."""
-    name = Path(filename).name
-    removed = False
-    for path in (REF_VIDEOS / name, COMFY_INPUT / name):
-        if path.exists():
-            removed = _unlink_retry(path) or removed
-    if not removed:
-        raise HTTPException(404, "no video")
-    slog.info("reference video deleted", filename=name)
     return {"ok": True, "filename": name}
 
 
@@ -6374,230 +5735,6 @@ async def _run_qwen_still(job: dict, graph: dict, *, label: str = "",
     return source
 
 
-async def _sketch_edit_missing() -> list[str]:
-    """Files the drawing reference needs; Comfy's own UNET list counts (extra model paths)."""
-    available = []
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.get(f"{comfy.base_url}/object_info/UNETLoader")
-            available = response.json().get("UNETLoader", {}).get("input", {}).get("required", {}).get("unet_name", [[]])[0]
-    except Exception:
-        available = []
-    return _still_missing(available_models=available)
-
-
-@app.get("/api/sketch/capabilities")
-async def sketch_capabilities():
-    missing = await _sketch_edit_missing()
-    return {"methods": {"edit": {"available": not missing, "missing": missing, "model": h3_image.EDIT_MODEL}},
-            "default": "edit"}
-
-
-async def _require_sketch_models() -> None:
-    missing = await _sketch_edit_missing()
-    if missing:
-        raise HTTPException(503, {
-            "code": "sketch.editMissing", "missing": missing,
-            "message": ("Drawing a frame needs H3-Image, which was not found: " + ", ".join(missing)
-                        + ". Download H3-Image from Settings → Models."),
-        })
-
-
-def _sketch_args(*, source: str, text: str, style: str, fidelity: str, aspect: str) -> dict:
-    """H3-Image always reads the drawing as Picture 1: at 6 distilled steps a partial
-    denoise either keeps the strokes or moves the subjects, so img2img is not offered."""
-    style_line = style_craft_line(normalize_style(style)) if style else ""
-    return {"source": source, "text": text, "style": style, "fidelity": fidelity, "method": "edit",
-            "prompt": sketch.edit_prompt(text, style_line, fidelity), "aspect": qwen_still.closest_aspect(aspect)}
-
-
-def _sketch_title(text: str) -> str:
-    return "Drawing · " + (text[:40] or "kare")
-
-
-@app.post("/api/sketch/frame")
-@app.post("/api/sketch/video")
-async def sketch_frame(body: SketchVideoBody):
-    """Queue a drawing → H3-Image still. The still waits for approval; only then H3 animates it."""
-    name = Path(body.sketch_name).name
-    if name != body.sketch_name or not any((d / name).is_file() for d in (REFS, COMFY_INPUT)):
-        raise HTTPException(400, "Drawing not found; send it again")
-    if body.duration not in ALLOWED_DURATIONS:
-        raise HTTPException(400, f"duration must be one of {ALLOWED_DURATIONS}")
-    if str(body.quality) not in QUALITY_SHORT_EDGE:
-        raise HTTPException(400, "quality must be 352, 480, 608, 736, 768, or 1088 (aliases: 720, 1080)")
-    await _require_sketch_models()
-    if not await comfy.healthy():
-        raise HTTPException(503, "ComfyUI is not running — start ComfyUI first")
-    style = (body.sketch_style or "").strip()
-    text = body.sketch_text.strip()
-    video = body.model_dump(exclude={"sketch_name", "sketch_text", "sketch_style", "sketch_fidelity", "sketch_method"})
-    video.update(mode="i2v", lane="motion", ref_images=None, ref_videos=None,
-                 continue_from_job_id=None, first_frame_name=None, last_frame_name=None)
-    job = {
-        "id": uuid.uuid4().hex,
-        "mode": "sketch_frame",
-        "lane": "motion",
-        "status": "queued",
-        "progress": 0,
-        "progress_label": "Drawing queued",
-        "prompt": body.prompt,
-        "scene_title": _sketch_title(text),
-        "created_at": time.time(),
-        "aspect": body.aspect,
-        "duration": body.duration,
-        "sketch_state": "framing",
-        "sketch_args": _sketch_args(source=name, text=text, style=style, fidelity=body.sketch_fidelity,
-                                    aspect=body.aspect),
-        "video_body": video,
-    }
-    async with _lock:
-        _jobs.append(job)
-        _save_jobs()
-    _ensure_queue_loop()
-    return job
-
-
-class SketchAnimateBody(BaseModel):
-    prompt: Optional[str] = Field(None, max_length=8000)
-
-
-class SketchRegenerateBody(BaseModel):
-    sketch_text: Optional[str] = Field(None, max_length=2000)
-    prompt: Optional[str] = Field(None, max_length=8000)
-    sketch_method: Optional[str] = None
-    sketch_fidelity: Optional[str] = None
-
-
-def _sketch_job(job_id: str) -> dict:
-    job = next((j for j in _jobs if j.get("id") == job_id and j.get("mode") == "sketch_frame"), None)
-    if not job:
-        raise HTTPException(404, "Drawing frame not found")
-    return job
-
-
-@app.post("/api/sketch/{job_id}/animate")
-async def sketch_animate(job_id: str, body: SketchAnimateBody):
-    """Approve a finished still and queue its H3 I2V clip — once per still, however often it is sent."""
-    async with _lock:
-        job = _sketch_job(job_id)
-        child_id = job.get("video_job_id")
-        if child_id:
-            child = next((j for j in _jobs if j.get("id") == child_id), None)
-            return {"duplicate": True, "sketch": job, "job": child or {"id": child_id}}
-        if job.get("status") != "done" or not job.get("frame_name"):
-            raise HTTPException(409, "The frame is not ready yet")
-        if job.get("sketch_animating"):
-            raise HTTPException(409, "This frame is already being animated")
-        job["sketch_animating"] = True
-        video = dict(job.get("video_body") or {})
-        if body.prompt and body.prompt.strip():
-            video["prompt"] = body.prompt.strip()
-    try:
-        child = await generate(GenerateBody(**{**video, "first_frame_name": job["frame_name"]}))
-    except HTTPException:
-        job.pop("sketch_animating", None)
-        raise
-    except Exception as exc:
-        job.pop("sketch_animating", None)
-        raise HTTPException(500, f"The video could not be queued: {exc}") from exc
-    async with _lock:
-        job.pop("sketch_animating", None)
-        job["video_job_id"] = child["id"]
-        job["sketch_state"] = "approved"
-        job["progress_label"] = "frame approved · video queued"
-        if video.get("prompt"):
-            job["prompt"] = video["prompt"]
-        _save_jobs()
-    slog.info_job(job, "sketch frame approved", video=str(child["id"])[:8])
-    return {"duplicate": False, "sketch": job, "job": child}
-
-
-@app.post("/api/sketch/{job_id}/regenerate")
-async def sketch_regenerate(job_id: str, body: SketchRegenerateBody):
-    """Paint the still again (new seed, optionally new description). An approved still stays as it is."""
-    async with _lock:
-        job = _sketch_job(job_id)
-        if job.get("status") in ("queued", "running"):
-            raise HTTPException(409, "The frame is already rendering")
-        args = dict(job.get("sketch_args") or {})
-    text = (body.sketch_text if body.sketch_text is not None else args.get("text") or "").strip()
-    fidelity = body.sketch_fidelity or args.get("fidelity") or "balanced"
-    await _require_sketch_models()
-    if not await comfy.healthy():
-        raise HTTPException(503, "ComfyUI is not running — start ComfyUI first")
-    new_args = _sketch_args(source=str(args.get("source") or ""), text=text, style=str(args.get("style") or ""),
-                            fidelity=fidelity, aspect=str(args.get("aspect") or job.get("aspect") or "16:9"))
-    async with _lock:
-        if job.get("video_job_id"):
-            # Approved stills feed a video; a retake becomes a new card next to it.
-            target = {key: job.get(key) for key in ("lane", "aspect", "duration", "prompt")}
-            target.update(id=uuid.uuid4().hex, mode="sketch_frame", created_at=time.time(),
-                          video_body=dict(job.get("video_body") or {}))
-            _jobs.append(target)
-        else:
-            target = job
-            if job.get("frame_url"):
-                target.setdefault("sketch_frames", []).append(job["frame_url"])
-            for key in ("frame_name", "frame_url", "error", "prompt_id", "sketch_stage", "sketch_layout_name",
-                        "done_at", "started_at"):
-                target.pop(key, None)
-        target.update(status="queued", progress=0, progress_label="frame queued again", sketch_state="framing",
-                      sketch_args=new_args, scene_title=_sketch_title(text))
-        if body.prompt and body.prompt.strip():
-            target["prompt"] = body.prompt.strip()
-            target["video_body"] = {**(target.get("video_body") or {}), "prompt": target["prompt"]}
-        _save_jobs()
-    _ensure_queue_loop()
-    return target
-
-
-async def _run_sketch_frame(job: dict) -> None:
-    args = job.get("sketch_args") or {}
-    aspect = str(args.get("aspect") or "16:9")
-    width, height = h3_image.SIZES[qwen_still.closest_aspect(aspect)]
-    seed = uuid.uuid4().int % (2**32)
-    if job.get("_reattach"):
-        reference = f"h3_sketchref_{job['id'][:12]}.png"
-    else:
-        missing = await _sketch_edit_missing()
-        if missing:
-            raise RuntimeError("H3-Image not found: " + ", ".join(missing)
-                               + " — download it from Settings → Models")
-        name = Path(str(args.get("source") or "")).name
-        source = next((d / name for d in (REFS, COMFY_INPUT) if name and (d / name).is_file()), None)
-        if source is None:
-            raise RuntimeError("Drawing file not found")
-        prepared = REFS / f"h3_sketchref_{job['id'][:12]}.png"
-        await asyncio.to_thread(sketch.prepare_reference, source, prepared, width, height)
-        reference = await comfy.upload_image(prepared, prepared.name)
-    job["sketch_stage"] = "edit"
-    still = await _run_qwen_still(
-        job, _build_still("build_sketch_edit", prompt=str(args.get("prompt") or ""), negative=sketch.NEGATIVE,
-                          reference=reference, aspect=aspect, steps=sketch.EDIT_STEPS, seed=seed),
-        label=f"{h3_image.LABEL} is interpreting the drawing", span=(0, 100))
-    if still is None:
-        return
-    await _finish_sketch_frame(job, still)
-
-
-async def _finish_sketch_frame(job: dict, still: Path) -> None:
-    dest = REFS / f"h3_sketch_{uuid.uuid4().hex[:12]}.png"
-    shutil.copy2(still, dest)
-    frame = Path(await comfy.upload_image(dest, dest.name)).name
-    if frame != dest.name:
-        shutil.copy2(dest, REFS / frame)
-    job["frame_name"] = frame
-    job["frame_url"] = f"/api/refs/{frame}"
-    job["status"] = "done"
-    job["progress"] = 100
-    job["progress_label"] = "frame ready · awaiting approval"
-    job["sketch_state"] = "awaiting_approval"
-    job["done_at"] = time.time()
-    _save_jobs()
-    slog.info_job(job, "sketch frame ready", method=(job.get("sketch_args") or {}).get("method"))
-
-
 async def _generate_cinema_image_studio_sheet(
     *, kind: str, name: str, notes: str = "", asset_id: Optional[str] = None,
     quality: str = "736", steps: int = 20, aspect: str = "16:9",
@@ -7226,13 +6363,8 @@ async def _clone_recorded_clip(source: dict) -> dict:
     images += [row.get("source_file") or row.get("file") for row in job.get("reference_manifest") or []]
     if any(name and not ((REFS / name).is_file() or (COMFY_INPUT / name).is_file()) for name in images):
         raise HTTPException(409, "A saved reference image is missing. Restore it before repeating this video.")
-    for name in [*(job.get("ref_videos") or []), job.get("continuum_ref_video"), job.get("motion_original_audio")]:
-        if name:
-            _ref_video_path(name)
     if job.get("scene_audio_file") and not (REF_AUDIOS / job["scene_audio_file"]).is_file():
         raise HTTPException(409, "The saved audio file is missing.")
-    if job.get("motion_long_original_audio") and not Path(job.get("motion_long_source") or "").is_file():
-        raise HTTPException(409, "The original Motion Transfer video is missing.")
     if job.get("continue_from"):
         parent = _clip_record(job["continue_from"])
         if not parent or parent.get("status", "done") != "done":
@@ -7242,7 +6374,7 @@ async def _clone_recorded_clip(source: dict) -> dict:
 
 @app.post("/api/clips/{clip_id}/reproduce")
 async def reproduce_clip(clip_id: str):
-    """Repeat a recorded clip or its complete Motion Transfer group with fresh output IDs."""
+    """Repeat a recorded clip with fresh output IDs."""
     if not await comfy.healthy():
         raise HTTPException(503, "ComfyUI is not running")
     async with _lock:
@@ -7253,28 +6385,7 @@ async def reproduce_clip(clip_id: str):
                           and (job.get("reproduce_of") == clip_id or job.get("reproduce_clip_of") == clip_id)), None)
         if duplicate:
             return {"job": duplicate, "already_queued": True}
-        if source.get("mode") == "motion_long":
-            recorded = source.get("reproduction_snapshot") or source
-            parts = source.get("motion_reproduction_parts") or [
-                _clip_record(part_id) for part_id in recorded.get("motion_long_parts") or []
-            ]
-            if not parts or any(part is None for part in parts):
-                raise HTTPException(409, "The original Motion Transfer part records are missing.")
-            jobs = [await _clone_recorded_clip(part) for part in parts]
-            long_id = "mlong-" + uuid.uuid4().hex[:10]
-            remap = {part["id"]: job["id"] for part, job in zip(parts, jobs)}
-            for index, job in enumerate(jobs, start=1):
-                job.update(motion_long_id=long_id, batch_id=long_id, motion_long_index=index,
-                           motion_long_total=len(jobs), batch_index=index, batch_total=len(jobs),
-                           reproduce_clip_of=clip_id)
-                if job.get("continue_from") in remap:
-                    job["continue_from"] = remap[job["continue_from"]]
-        else:
-            jobs = [await _clone_recorded_clip(source)]
-            # Repeating a displayed part renders that part alone.
-            for key in list(jobs[0]):
-                if key.startswith("motion_long_"):
-                    jobs[0].pop(key)
+        jobs = [await _clone_recorded_clip(source)]
         _jobs.extend(jobs)
         _save_jobs()
     return {"job": jobs[0], "count": len(jobs), "already_queued": False}
@@ -8600,7 +7711,6 @@ async def storyboard(body: StoryboardBody):
             "first_frame_name": images[i],
             "last_frame_name": images[i + 1],
             "ref_images": [],
-            "ref_videos": [],
             "progress": 0,
             "progress_label": "queued",
             "error": None,
@@ -10788,58 +9898,6 @@ async def _prepare_last_frame(job: dict, *, upload: bool = True) -> Path:
     return frame_path
 
 
-async def _motion_long_guide_frame(job: dict, parent: dict) -> str:
-    """The parent's frame at this part's boundary; its file's last frame lies past the window."""
-    video = await _ensure_job_video(parent)
-    raw = FRAMES / f"{job['id']}_boundary.png"
-    await asyncio.to_thread(motion_long.extract_frame, video, int(job["motion_long_guide_frame"]), raw)
-    tw, th = snap_h3_size(int(job.get("width") or parent.get("width") or 1280),
-                          int(job.get("height") or parent.get("height") or 736))
-    job["width"], job["height"] = tw, th
-    sized = FRAMES / f"{job['id']}_first_{tw}x{th}.png"
-    resize_image(raw, sized, tw, th)
-    name = await comfy.upload_image(sized, f"h3_studio_{job['id']}_first.png")
-    job["first_frame_path"] = str(sized)
-    return name
-
-
-async def _motion_long_identity_anchor(job: dict) -> Optional[str]:
-    """Head crop from part 1 of a long face swap, shared by every later part.
-
-    Each part starts on the previous part's boundary frame, so small face drift
-    compounds; a fixed reference from part 1 keeps all parts on the same face.
-    """
-    long_id = job.get("motion_long_id")
-    if (job.get("v2v_role") != "face_swap" or not long_id
-            or int(job.get("motion_long_index") or 0) < 2):
-        return None
-    if job.get("identity_anchor"):
-        return job["identity_anchor"]
-    first = next((j for j in _motion_long_parts(long_id) if int(j.get("motion_long_index") or 0) == 1), None)
-    if not first or first.get("status") != "done":
-        return None
-    out = REFS / f"{long_id}_anchor_face.png"
-    try:
-        if not out.is_file():
-            video = await _ensure_job_video(first)
-            window = first.get("motion_long_window") or {}
-            skip, frames = int(window.get("skip") or 0), int(window.get("frames") or 0)
-            if frames <= 0:
-                return None
-            for fraction in (0.5, 0.25, 0.75):
-                raw = FRAMES / f"{long_id}_anchor_{int(fraction * 100)}.png"
-                await asyncio.to_thread(motion_long.extract_frame, video, skip + int(frames * fraction), raw)
-                if await asyncio.to_thread(face_crop.crop_main_face, raw, out, DATA / "models"):
-                    break
-            if not out.is_file():
-                return None
-        job["identity_anchor"] = await comfy.upload_image(out, out.name)
-        return job["identity_anchor"]
-    except Exception as e:
-        slog.warn_job(job, "identity anchor skipped", err=e)
-        return None
-
-
 async def _resolve_first_frame(job: dict) -> Optional[str]:
     if job.get("first_frame_name"):
         return job["first_frame_name"]
@@ -10849,8 +9907,6 @@ async def _resolve_first_frame(job: dict) -> Optional[str]:
     parent = _clip_record(parent_id)
     if not parent or parent.get("status") != "done":
         raise RuntimeError("cannot continue before the previous clip finishes")
-    if job.get("motion_long_guide_frame") is not None:
-        return await _motion_long_guide_frame(job, parent)
 
     # Ensure parent last frame file exists (extract if needed)
     try:
@@ -11073,15 +10129,6 @@ async def _run_job_impl(job: dict):
         await _free_llm_for_production()
         await _run_shot_frame(job)
         return
-    if job.get("mode") == "sketch_frame":
-        job["status"] = "running"
-        job["error"] = None
-        job["started_at"] = time.time()
-        job["progress_label"] = "Preparing drawing"
-        _save_jobs()
-        await _free_llm_for_production()
-        await _run_sketch_frame(job)
-        return
     if job.get("mode") == "qwen_sheet":
         job["status"] = "running"
         job["started_at"] = time.time()
@@ -11155,7 +10202,6 @@ async def _run_job_impl(job: dict):
             if x and (job.get("ref_role") == "face" or mode in ("face", "face_continue"))
         ]
         last_frame = job.get("last_frame_name")
-        ref_videos = [str(x) for x in (job.get("ref_videos") or []) if x]
         if job.get('reproduce_of'):
             lora_name, lora_strength = job.get('lora_name'), job.get('lora_strength')
         else:
@@ -11169,14 +10215,7 @@ async def _run_job_impl(job: dict):
         job['h3_models'] = dict(models)
         prompt_text = str(job.get("prompt") or "").strip()
         if job.get("continue_from") and first and "CONTINUATION LOCK" not in prompt_text:
-            if job.get("motion_long_id"):
-                prompt_text = (
-                    "CONTINUATION LOCK: Begin on the exact first-frame guide, the final frame of the "
-                    "previous part. Keep the same identity, face, outfit, scene, lighting and camera "
-                    "framing, and continue the movement of <Video 1> from that frame.\n\n"
-                    + prompt_text
-                )
-            elif mode == "face_continue" or face_refs:
+            if mode == "face_continue" or face_refs:
                 prompt_text = (
                     "CONTINUATION LOCK: Begin on the exact first-frame guide from the previous clip. "
                     "Preserve its composition and ongoing action. Additional references define "
@@ -11210,13 +10249,13 @@ async def _run_job_impl(job: dict):
                 text = enhance_ref_prompt(text, n_images=len(refs), role="asset_continue")
             text = _scene_audio_reference_lead(text) + text
             prompt = build_ref2va_prompt(
-                text=text, ref_image_names=refs, ref_video_names=ref_videos,
+                text=text, ref_image_names=refs,
                 ref_audio_names=[audio_name], width=w, height=h, length=length,
                 seed=int(job["seed"]), steps=int(job["steps"]),
                 sampler=job.get("sampler") or "res_multistep", scheduler=job.get("scheduler") or "simple",
                 ref_image_size=job.get("ref_image_size") or "match",
                 models=models, filename_prefix=f"video/H3_Studio/{job['id'][:8]}",
-                silent_audio=False, include_video_audio=bool(job.get("include_video_audio", True)),
+                silent_audio=False,
                 lora_name=lora_name, lora_strength=lora_strength, sage_attention=_sage_mode(job),
                 post_pass=_normalize_post_pass(job.get("post_pass")),
             )
@@ -11251,22 +10290,14 @@ async def _run_job_impl(job: dict):
                 voice_names=[str(x) for x in (job.get("voice_refs") or []) if x][:3],
                 preview_first_shot=True,
             )
-        elif mode in ("ref", "face", "v2v"):
+        elif mode in ("ref", "face"):
             refs = [str(x) for x in (job.get("ref_images") or []) if x]
-            if not refs and not ref_videos:
-                raise RuntimeError("Reference image/video is missing")
-            anchor = await _motion_long_identity_anchor(job) if mode == "v2v" else None
-            if anchor and anchor not in refs and len(refs) < 9:
-                refs.append(anchor)
-                prompt_text += (
-                    f"\n\n<Picture {len(refs)}> is this same person in the first part of this video; "
-                    "keep the face identical to it so every part matches."
-                )
+            if not refs:
+                raise RuntimeError("Reference image is missing")
             size_mode = job.get("ref_image_size") or ("max" if mode == "face" else "match")
             prompt = build_ref2va_prompt(
                 text=asset_references.prompt(prompt_text, job["reference_manifest"], new_scene=mode == "ref") if job.get("reference_manifest") else prompt_text,
                 ref_image_names=refs,
-                ref_video_names=ref_videos,
                 width=w,
                 height=h,
                 length=length,
@@ -11278,15 +10309,12 @@ async def _run_job_impl(job: dict):
                 models=models,
                 filename_prefix=f"video/H3_Studio/{job['id'][:8]}",
                 silent_audio=silent,
-                include_video_audio=bool(job.get("include_video_audio", True)),
                 lora_name=lora_name,
                 lora_strength=lora_strength,
                 sage_attention=_sage_mode(job),
                 post_pass=_normalize_post_pass(job.get("post_pass")),
                 fast_preview_tae=detect_h3_tae(COMFY_ROOT) if job.get("fast_preview") else None,
             )
-            if mode == "v2v" and first:
-                prompt = add_h3_first_frame_guide(prompt, first)
         elif mode == "audio_continue":
             if not first or not job.get("continue_from"):
                 raise RuntimeError("The previous clip has no last frame for audio continue")
@@ -11553,12 +10581,6 @@ async def _run_job_impl(job: dict):
                     source = validate_source(job["scene_audio_file"], "original", REF_AUDIOS)
                     await asyncio.to_thread(replace_audio, dest, source)
                     job["original_audio_applied"] = True
-                if job.get("motion_original_audio"):
-                    from lib.scene_audio import attach_audio_fitted
-                    source = _ref_video_path(job["motion_original_audio"])
-                    if await asyncio.to_thread(motion_long.has_audio, source):
-                        await asyncio.to_thread(attach_audio_fitted, dest, source)
-                        job["original_audio_applied"] = True
                 if job.get("continuum_driving_audio"):
                     from lib.scene_audio import refit_embedded_audio
                     await asyncio.to_thread(refit_embedded_audio, dest)
@@ -11615,7 +10637,6 @@ async def _run_job_impl(job: dict):
                     await _maybe_auto_mux_cinema(job)
                 except Exception as e:
                     slog.warn("cinema auto mux skip", err=e)
-                await _maybe_finish_motion_long(job)
                 return
 
             # Not in history yet — soft progress by elapsed time

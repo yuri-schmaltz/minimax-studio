@@ -76,4 +76,3 @@ class FilmLoras(unittest.TestCase):
         entries=[s for s in loras.CATALOG if s.get('sha256')]
         self.assertEqual(len({s['file'] for s in entries}),len(entries))
         self.assertEqual(loras.find_spec(lora_id='natural-face-speech')['trigger'],'')
-        self.assertEqual(loras.find_spec(lora_id='character-swap')['graphs'],['ref2va'])

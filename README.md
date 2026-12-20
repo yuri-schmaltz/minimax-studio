@@ -10,7 +10,7 @@ Update with `git pull`, then restart Studio and ComfyUI when the queue is empty 
 
 ## Update #2
 
-Character cards send the separate face still with the body view and lock that face. A famous or generic version of the name does not replace the person in the picture. Motion **Character / Object** can scan the source and lock one character, the same way Face Swap locks one face. The music workspace keeps playing after the song ends, without audio, and MP4 export includes every scene; the tail after the song is silent. Gallery clips can be upscaled. The music workspace also has drag reordering, a confirmed remove button, and fullscreen playback.
+Character cards send the separate face still with the body view and lock that face. A famous or generic version of the name does not replace the person in the picture. The music workspace keeps playing after the song ends, without audio, and MP4 export includes every scene; the tail after the song is silent. Gallery clips can be upscaled. The music workspace also has drag reordering, a confirmed remove button, and fullscreen playback.
 
 Update with `git pull`, then restart Studio when the queue is empty and reload the browser. Existing projects and outputs stay.
 
@@ -263,43 +263,9 @@ ref = httpx.post(f'{BASE_URL}/api/image-studio/reference',
     json={'prompt': 'An old fisherman on a harbour pier at dusk', 'aspect': '16:9'}, timeout=1800).json()
 ```
 
-### Motion: drawing frames, robot takes and long Motion
-
-- **Draw → Create frame → approve → animate.** In **Motion → H3-Image drawing**, draw or load a sketch and press **Create frame**. H3-Image paints one still; nothing is sent to H3 yet. The **Frame approval** card previews it, lets you edit the description and **Create again**, and **Animate this frame** queues exactly one H3 I2V clip. Sending the approval twice returns the existing video job instead of a duplicate. A frame waiting for approval survives a Studio restart.
-- **Interpretation.** H3-Image reads the drawing as `<Picture 1>` and keeps the pose, number of people, placement and object contact while completing anatomy, faces and clothes. There is no img2img mode: at 6 distilled steps a partial denoise either keeps the strokes or moves the subjects. Visual quality is not guaranteed; check the frame before animating.
-- **Drafts and takes.** The drawing, its tool settings and an un-uploaded robot take are kept in the browser (IndexedDB). A failed robot upload offers **Upload again**, **Download take** (`.mjpeg`) and **Delete take**. Robot takes are encoded locally and no longer require ComfyUI to be open.
-- **Long Motion.** All parts of a long Motion Transfer show as one card with per-part progress, the failing part's error and the join state. **Resume from failed part** re-queues only failed parts; **Retry joining** re-runs just the join. Finished parts are not rendered again and one long job is joined at most once at a time.
-
-```javascript
-// Create a frame from an uploaded drawing (POST /api/refs/upload first), then approve it.
-const frame = await fetch(`${BASE_URL}/api/sketch/frame`, {
-  method: 'POST', headers: {'Content-Type': 'application/json'},
-  body: JSON.stringify({prompt: 'She waves and walks forward.', duration: 5, aspect: '16:9', quality: '736',
-    sketch_name: 'UPLOADED_DRAWING.png', sketch_text: 'a girl in a red dress waving',
-    sketch_method: 'edit', sketch_fidelity: 'balanced'})
-}).then(r => r.json());
-// When the job reports status "done" and sketch_state "awaiting_approval":
-const {duplicate, job} = await fetch(`${BASE_URL}/api/sketch/${frame.id}/animate`, {
-  method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
-}).then(r => r.json());
-```
-
-```python
-import httpx
-caps = httpx.get(f'{BASE_URL}/api/sketch/capabilities').json()
-method = 'edit' if caps['methods']['edit']['available'] else 'img2img'
-httpx.post(f'{BASE_URL}/api/sketch/FRAME_JOB_ID/regenerate',
-           json={'sketch_text': 'a boy holding a kite', 'sketch_method': method}).raise_for_status()
-```
-
-```bash
-curl -X POST "$BASE_URL/api/motion-transfer/long/LONG_ID/resume"    # re-queue failed parts only
-curl -X POST "$BASE_URL/api/motion-transfer/long/LONG_ID/assemble"  # retry the join only
-```
-
 ### Game / Sprites (first version)
 
-The **Game / Sprites** tab turns one character image into side-view game animations and exports transparent sprite sheets. It reuses the normal H3 reference job, queue, retry and green/blue screen code; it is not a Motion mode.
+The **Game / Sprites** tab turns one character image into side-view game animations and exports transparent sprite sheets. It reuses the normal H3 reference job, queue, retry and green/blue screen code.
 
 - **Generate.** Upload one full-body character, pick animations (idle, walk, run and crouch loop; jump, attack, hurt, defeat, cast and victory play once) and queue them. Every animation is a separate H3 job in the **Game** lane, so a failed one can be retried alone. The prompt asks for a fixed camera, a right-facing side view, in-place walking/running, the whole body in frame, no cuts, zoom, motion blur or cast shadow, and the same identity, outfit, colours and held objects. H3 does not guarantee any of this; check the clip.
 - **Quality preset.** **Fast** (480p · 16 steps), **Balanced** (608p · 20 steps, default) or **Quality** (736p · 24 steps). Sprite clips never use a speed LoRA. Queueing switches on Spectrum (when installed) and Sol-Attn sparse attention in the shared Studio settings if they are off, like the Scene speed presets; SageAttention stays automatic. These step counts have not been compared on real renders yet.
@@ -415,7 +381,7 @@ Production **Ayarlar**: named list — **click a LoRA to download it**, then **U
 | LoRA | Size | What it does |
 |---|---|---|
 | **Yok** | — | Default 20 step · `res_multistep` |
-| **LightX2V Turbo** | ~1.8 GB | FL2VA 4-step distill · `er_sde` · strength 0.75. New video / first-last only — skipped on Ref / V2V / face. |
+| **LightX2V Turbo** | ~1.8 GB | FL2VA 4-step distill · `er_sde` · strength 0.75. New video / first-last only — skipped on Ref / face. |
 | **ErosMax Turbo** | ~1.8 GB | FL2VA 4-step · same skip on Ref / face. |
 | **H3 Turbo 6-step EMA** | ~0.8 GB | FL2VA 6-step · same skip on Ref / face. |
 | **H3 Turbo v4 EMA** | ~0.7 GB | FL2VA turbo (`step600` is training, not 4 inference steps) — set steps yourself. |
@@ -710,7 +676,7 @@ So 1080p is very much usable — it just costs time, and quality is reportedly b
 | Graph | Modes | Draft adapter |
 |---|---|---|
 | FL2VA | New video without references, first frame, first–last frame, last-frame Continue, Continuum without references | LightX2V FL2V v1.2 (4 steps, `er_sde`) |
-| Ref2VA | Face lock / references, V2V, audio continue, Director scenes with asset cards, Continuum with references | LightX2V Ref2V (4 steps, `er_sde`) |
+| Ref2VA | Face lock / references, audio continue, Director scenes with asset cards, Continuum with references | LightX2V Ref2V (4 steps, `er_sde`) |
 
 Draft downloads the missing FL2VA adapter (LightX2V Ref2V must already be downloaded for Ref2VA shots), preserves character/style adapters, and waits for the download before submitting. The current engine and Spectrum blend remain selected, and subsequent manual step changes are respected. Studio graphs do **not** patch Sage Attention; instead `comfy_boot.py` starts ComfyUI with `--use-sage-attention` whenever the SageAttention 2 package is installed (RTX 20 and newer). On an RTX 5060 Ti this was about 5% faster with no visible quality change.
 
@@ -783,10 +749,6 @@ uv pip install --python app/env/Scripts/python.exe comfy-kitchen==0.2.40
 ```bash
 uv pip install --python app/env/bin/python comfy-kitchen==0.2.40
 ```
-
-### Where is Face Swap in v9.4.0?
-
-Open **Motion → Motion Transfer**, add the source video and a clear photo of the target face, then leave the prompt empty and generate. The empty prompt activates Face Swap in v9.4.0. In builds with the **Face Swap** checkbox, enable it under **Motion Transfer**. Those builds also let you enter a prompt while Face Swap is enabled.
 
 ### Checking the app is actually up
 

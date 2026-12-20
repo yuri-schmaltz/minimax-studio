@@ -11,7 +11,8 @@
     status('');
   };
   function render() {
-    $('btn-workflow-guide').textContent = label('Guide', 'Rehber');
+    const guideButton = $('btn-workflow-guide');
+    if (guideButton) guideButton.textContent = label('Guide', 'Rehber');
     const names = {
       'scene-reference-title': ['Visual references', 'Görsel referanslar'],
       'scene-audio-title': ['Audio', 'Ses'],
@@ -95,7 +96,8 @@
     }
     render();
   });
-  $('btn-workflow-guide').onclick = () => {
+  const workflowGuideButton = $('btn-workflow-guide');
+  if (workflowGuideButton) workflowGuideButton.onclick = () => {
     const old = $('workflow-guide'); if (old) old.remove();
     const dialog = document.createElement('dialog'); dialog.id = 'workflow-guide';
     dialog.setAttribute('aria-label', label('Scene and Director guide', 'Sahne ve Direktör rehberi'));

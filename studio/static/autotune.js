@@ -164,7 +164,7 @@
     goal.addEventListener("change", () => { state.goal = goal.value; loadRecommendation(); });
 
     const mode = el("select");
-    ["t2v", "i2v", "ref", "face", "v2v", "continue"].forEach((value) => {
+    ["t2v", "i2v", "ref", "face", "continue"].forEach((value) => {
       const option = el("option", { value, text: value });
       if (value === state.mode) option.selected = true;
       mode.appendChild(option);

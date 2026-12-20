@@ -11,7 +11,7 @@
     duration: 5,
     quality: "736",
     aspect: "16:9",
-    produceMode: "t2v", // t2v | continue | ref | face | v2v | cinema
+    produceMode: "t2v", // t2v | continue | ref | face | cinema
     newVideoInput: "t2v", // t2v | i2v (both use the FL2VA graph)
     selectedJobId: null,
     clipPrompt: "",
@@ -28,11 +28,6 @@
     refImages: [], // { name, url }
     continueImages: [],
     faceImages: [],
-    v2vVideos: [], // { name, url }
-    faceLock: null,
-    characterLock: null,
-    v2vImages: [],
-    v2vKind: "motion", // "motion" | "swap"
     storyboardImages: [],
     cinema: { title: "", script: "", characters: [], locations: [], creatures: [], vehicles: [] },
     cinemaLibrary: { characters: [], locations: [], creatures: [], vehicles: [] },
@@ -952,12 +947,11 @@
   window.h3Toast = toast;
   window.h3ErrDetail = (data) => errDetail(data);
   window.h3RefreshJobs = () => refreshJobs();
-  /** Open a finished job in the player and show Result (Game tab: the H3 source clip). */
+  /** Open a finished job in the player. */
   window.h3PlayJob = (id) => {
     const job = (state.jobs || []).find((j) => j.id === id);
     if (!job) return false;
     selectJob(job);
-    showMotionResult();
     return true;
   };
 
@@ -1121,8 +1115,6 @@
   const FILE_PICK_GRID_INPUT = {
     "first-frame-thumb": "first-frame-file",
     "last-frame-thumb": "last-frame-file",
-    "v2v-video-thumbs": "v2v-video-files",
-    "v2v-image-thumbs": "v2v-image-files",
   };
 
   function onFilePickListEmpty(gridId, list) {
@@ -1229,9 +1221,7 @@
     const workspace = directorTarget();
     if (workspace === "music") return window.H3MusicProduction?.directorContext?.() || { workspace };
     return {
-      workspace, mode: workspace === "motion" ? "v2v" : state.produceMode,
-      motion_source: workspace === "motion" ? window.h3MotionSource?.() : undefined,
-      motion_kind: workspace === "motion" ? state.v2vKind : undefined,
+      workspace, mode: state.produceMode,
       clip_duration: state.duration || 5, quality: state.quality, aspect: state.aspect,
       visual_style: state.projectStyle,
       current_prompt: $("prompt")?.value || "",
@@ -1243,8 +1233,8 @@
     const workspace = directorTarget();
     const tr = document.documentElement.lang === "tr";
     const names = tr
-      ? { scene: "Sahne", director: "Direktör", motion: "Motion", music: "Müzik Klibi", game: "Oyun / Sprites", influencer: "AI Influencer" }
-      : { scene: "Scene", director: "Director", motion: "Motion", music: "Music Video", game: "Game / Sprites", influencer: "AI Influencer" };
+      ? { scene: "Sahne", director: "Direktör", music: "Müzik Klibi", game: "Oyun / Sprites", influencer: "AI Influencer" }
+      : { scene: "Scene", director: "Director", music: "Music Video", game: "Game / Sprites", influencer: "AI Influencer" };
     $("director-dock").dataset.workspace = workspace;
     $("director-target").textContent = (tr ? "Çalışılan bölüm · " : "Working in · ") + names[workspace];
     const label = document.querySelector('[data-director-text="llmSettings"]');
@@ -1317,7 +1307,6 @@
       });
     if (typeof keepLoraApplied === "function") keepLoraApplied();
     if (typeof syncProjectChips === "function") syncProjectChips();
-    if (typeof syncV2vDuration === "function") syncV2vDuration();
   }
 
   // Official H3 sizes (ResolutionSelector, multiple of 32). Six practical MP tiers.
@@ -1442,31 +1431,7 @@
     if (typeof keepLoraApplied === "function") keepLoraApplied();
   }
 
-  // Motion stays in 5 s parts. A single 15 s pass shuts Comfy down on this GPU.
-  function syncV2vDuration() {
-    syncMotionRefPreview();
-    const v2v = state.produceMode === "v2v" && window.h3MotionSource?.() !== "sketch";
-    const chips = $("dur-chips");
-    (chips?.closest(".scene-select-field") || chips)?.classList.toggle("hidden", v2v);
-    const note = $("v2v-duration-note");
-    if (!note) return;
-    note.classList.toggle("hidden", !v2v);
-    if (!v2v) return;
-    const sec = Number(state.v2vVideos[0]?.seconds) || 0;
-    if (!sec) {
-      note.textContent = tt("v2v.durationSeam");
-      return;
-    }
-    const frames = Math.round(Math.min(sec, 60) * 24);
-    let parts = Math.ceil(frames / 120);
-    if (parts > 1 && frames - (parts - 1) * 120 < 24) parts -= 1;
-    const out = (parts * 124 / 24).toFixed(2);
-    note.textContent = tf("v2v.durationSeamFromVideo", { sec: Math.min(sec, 60).toFixed(1), out, n: String(parts) });
-  }
-  document.addEventListener("h3-motion-source", () => syncV2vDuration());
-
   function refreshModeHints() {
-    syncV2vDuration();
     const m = state.produceMode || "t2v";
     const hintNew = $("mode-hint-new");
     if (hintNew) {
@@ -1475,9 +1440,7 @@
           ? "hint.ref"
           : m === "face"
             ? "hint.face"
-            : m === "v2v"
-              ? "hint.v2v"
-              : "hint.t2v";
+            : "hint.t2v";
       hintNew.textContent = tt(key);
     }
     const hint = $("gen-hint");
@@ -1493,19 +1456,18 @@
   }
 
   function setProduceMode(mode) {
-    const allowed = ["t2v", "continue", "ref", "face", "v2v", "cinema", "storyboard"];
+    const allowed = ["t2v", "continue", "ref", "face", "cinema", "storyboard"];
     const m = allowed.includes(mode) ? (mode === "storyboard" ? "cinema" : mode) : "t2v";
     state.produceMode = m;
     document.querySelectorAll("#mode-chips .chip").forEach((b) => {
       b.classList.toggle("on", b.dataset.mode === m);
     });
-    const showSettings = m === "t2v" || m === "ref" || m === "face" || m === "v2v";
+    const showSettings = m === "t2v" || m === "ref" || m === "face";
     $("panel-mode-new")?.classList.toggle("hidden", !showSettings);
     $("fl2va-frames")?.classList.toggle("hidden", m !== "t2v" || state.newVideoInput !== "i2v");
     $("panel-mode-continue")?.classList.toggle("hidden", m !== "continue");
     $("panel-mode-ref")?.classList.toggle("hidden", m !== "ref");
     $("panel-mode-face")?.classList.toggle("hidden", m !== "face");
-    $("panel-mode-v2v")?.classList.toggle("hidden", m !== "v2v");
     $("panel-mode-cinema")?.classList.toggle("hidden", m !== "cinema");
     $("panel-mode-storyboard")?.classList.toggle("hidden", true);
     refreshModeHints();
@@ -1655,9 +1617,7 @@
   async function deleteUploadedMedia(item) {
     const filename = item?.filename || item?.name;
     if (!filename) return true;
-    const path = item.kind === "video"
-      ? `/api/ref-videos/${encodeURIComponent(filename)}`
-      : `/api/refs/${encodeURIComponent(filename)}`;
+    const path = `/api/refs/${encodeURIComponent(filename)}`;
     try {
       const r = await fetch(path, { method: "DELETE" });
       const data = await r.json().catch(() => ({}));
@@ -1677,18 +1637,9 @@
       const card = document.createElement("div");
       card.className = "ref-thumb";
       const label = labelFn ? labelFn(i, item) : `#${i + 1}`;
-      const media = item.kind === "video"
-        ? `<video src="${item.url}" muted preload="metadata"></video>`
-        : `<img src="${item.url}" alt="${label}" />`;
-      card.innerHTML = `<span class="ref-ord">${label}</span>${media}<button type="button" title="${tt("pick.remove")}">×</button>`;
+      card.innerHTML = `<span class="ref-ord">${label}</span><img src="${item.url}" alt="${label}" /><button type="button" title="${tt("pick.remove")}">×</button>`;
       const image = card.querySelector("img");
       if (image) image.onclick = () => openCinemaStill(item.url, item.name || label);
-      const video = card.querySelector("video");
-      if (video) {
-        video.loop = true;
-        video.title = tt("pick.playPause");
-        video.onclick = () => { if (video.paused) void video.play().catch(() => {}); else video.pause(); };
-      }
       card.querySelector("button").onclick = async () => {
         if (!(await deleteUploadedMedia(item))) return;
         list.splice(i, 1);
@@ -1699,272 +1650,7 @@
     });
   }
 
-  function videoFileDuration(file) {
-    return new Promise((resolve) => {
-      const probe = document.createElement("video");
-      const url = URL.createObjectURL(file);
-      const done = (value) => {
-        URL.revokeObjectURL(url);
-        probe.removeAttribute("src");
-        resolve(value);
-      };
-      probe.preload = "metadata";
-      probe.onloadedmetadata = () => done(Number.isFinite(probe.duration) ? probe.duration : null);
-      probe.onerror = () => done(null);
-      probe.src = url;
-    });
-  }
 
-  /** Spinner over a file picker while a slow upload/trim runs; returns the cleanup. */
-  function showPickBusy(pick, text) {
-    if (!pick) return () => {};
-    const overlay = document.createElement("span");
-    overlay.className = "file-pick-busy";
-    overlay.setAttribute("role", "status");
-    const label = document.createElement("span");
-    overlay.append(label);
-    const t0 = Date.now();
-    const tick = () => {
-      label.textContent = `${text} · ${Math.round((Date.now() - t0) / 1000)} ${tt("sec")}`;
-    };
-    tick();
-    const timer = setInterval(tick, 1000);
-    pick.classList.add("is-uploading");
-    pick.setAttribute("aria-busy", "true");
-    pick.append(overlay);
-    return () => {
-      clearInterval(timer);
-      overlay.remove();
-      pick.classList.remove("is-uploading");
-      pick.removeAttribute("aria-busy");
-    };
-  }
-
-  async function uploadVideoFiles(fileList, targetList, gridId, limits = null) {
-    const files = Array.from(fileList || []);
-    for (const file of files) {
-      if (targetList.length >= (limits?.maxCount || 3)) {
-        tToast(limits?.maxCount === 1 ? "toast.v2vOneVideo" : "toast.videoMax3");
-        break;
-      }
-      const rejectDuration = (sec) => {
-        tToast("toast.v2vVideoDuration", { name: file.name, sec: sec.toFixed(1) });
-      };
-      // Longer sources stay allowed: the trim dialog can pick a shorter excerpt.
-      const sourceSec = limits ? await videoFileDuration(file) : null;
-      if (sourceSec != null && sourceSec < limits.minSec) {
-        rejectDuration(sourceSec);
-        continue;
-      }
-      const range = await window.selectReferenceRange(file, "video", limits || {});
-      if (range === null) continue;
-      const usedSec = range.start != null ? range.end - range.start : sourceSec;
-      if (limits && usedSec != null && (usedSec < limits.minSec || usedSec > limits.maxSec)) {
-        rejectDuration(usedSec);
-        continue;
-      }
-      const fd = new FormData();
-      fd.append("file", file);
-      if (range.start != null) { fd.append("start", String(range.start)); fd.append("end", String(range.end)); }
-      tToast("toast.videoUploading", { name: file.name });
-      const grid = $(gridId);
-      const pick = grid?.previousElementSibling?.classList.contains("file-pick") ? grid.previousElementSibling : null;
-      const done = showPickBusy(pick, tt(range.start != null ? "v2v.trimUploading" : "v2v.uploading"));
-      try {
-        const r = await fetch("/api/refs/upload-video", { method: "POST", body: fd });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(errDetail(data));
-        targetList.push({
-          name: data.name,
-          filename: data.filename,
-          url: data.url || "#",
-          kind: "video",
-          seconds: usedSec,
-        });
-      } catch (e) {
-        toast(String(e.message || e));
-      } finally {
-        done();
-      }
-    }
-    const onListChange = (list) => {
-      onFilePickListEmpty(gridId, list);
-      syncV2vDuration();
-      if (gridId === "v2v-video-thumbs") { void scanFaceLock(); void scanCharacterLock(); }
-    };
-    renderNamedThumbs(targetList, gridId, (i) => `Video ${i + 1}`, onListChange);
-    syncV2vDuration();
-    if (gridId === "v2v-video-thumbs") { void scanFaceLock(); void scanCharacterLock(); }
-    tToast("toast.videosReady", { n: String(targetList.length) });
-  }
-
-  /** A recorded MotionBricks take replaces the single Motion Transfer reference video. */
-  window.h3SetMotionReference = (data) => {
-    state.v2vVideos.splice(0, state.v2vVideos.length, {
-      name: data.name,
-      filename: data.filename,
-      url: data.url || "#",
-      kind: "video",
-      seconds: Number(data.seconds) || null,
-    });
-    const onListChange = (list) => {
-      onFilePickListEmpty("v2v-video-thumbs", list);
-      syncV2vDuration();
-      void scanFaceLock(); void scanCharacterLock();
-    };
-    renderNamedThumbs(state.v2vVideos, "v2v-video-thumbs", () => "Robot", onListChange);
-    syncV2vDuration();
-    void scanFaceLock(); void scanCharacterLock();
-    toast(tf("motion.takeReady", { sec: (Number(data.seconds) || 0).toFixed(1) }));
-  };
-
-  // Motion player view. Workspace layers are only faded out, never removed, so the robot
-  // iframe, the drawing canvas and a running robot take survive a trip to Result.
-  const MOTION_VIEWS = ["workspace", "result"];
-  const VIEW_LANES = ["motion"];
-  state.motionView = "workspace";
-  state.motionResultUnseen = false;
-  window.h3MotionView = () => state.motionView;
-
-  function inMotionWorkspace() {
-    return VIEW_LANES.some((lane) => document.body.classList.contains(`ws-${lane}`));
-  }
-
-  function viewLane() {
-    return "motion";
-  }
-
-  function unseenKey(lane) {
-    return "motionResultUnseen";
-  }
-
-  function setMotionView(view, { focus = false } = {}) {
-    const next = MOTION_VIEWS.includes(view) ? view : "workspace";
-    const changed = next !== state.motionView;
-    state.motionView = next;
-    document.body.classList.toggle("mv-result", next === "result");
-    const host = $("motion-view");
-    if (host) host.dataset.view = next;
-    document.querySelectorAll("#motion-view [data-motion-view]").forEach((tab) => {
-      const on = tab.dataset.motionView === next;
-      tab.classList.toggle("on", on);
-      tab.setAttribute("aria-selected", on ? "true" : "false");
-      tab.tabIndex = on ? 0 : -1;
-      if (on && focus) tab.focus();
-    });
-    if (next === "result" && inMotionWorkspace()) state[unseenKey(viewLane())] = false;
-    if (next !== "result") $("player")?.pause();
-    syncMotionRefPreview();
-    syncMotionResultBadge();
-    if (changed) document.dispatchEvent(new CustomEvent("h3-motion-view", { detail: next }));
-  }
-
-  // Only explicit picks (job Play, gallery card) reveal Result; finished jobs never switch views.
-  function showMotionResult() {
-    if (inMotionWorkspace()) setMotionView("result");
-  }
-
-  function syncMotionRefPreview() {
-    const stage = $("mv-ref-stage");
-    const video = $("mv-ref-video");
-    if (!stage || !video) return;
-    const present = document.body.classList.contains("ws-motion") && window.h3MotionSource?.() === "video";
-    stage.classList.toggle("hidden", !present);
-    const ref = state.v2vVideos[0];
-    const url = ref?.url && ref.url !== "#" ? ref.url : "";
-    if (video.dataset.src !== url) {
-      video.dataset.src = url;
-      if (url) {
-        video.src = url;
-      } else {
-        video.removeAttribute("src");
-        video.load();
-      }
-    }
-    stage.classList.toggle("has-ref", !!url);
-    const tag = $("mv-ref-tag");
-    const sec = Number(ref?.seconds) || 0;
-    if (tag) tag.textContent = url && sec ? tf("motion.refTag", { sec: sec.toFixed(1) }) : "";
-    if (present && url && state.motionView === "workspace") video.play()?.catch?.(() => {});
-    else video.pause();
-  }
-
-  /** Busy / queued state of the Motion (or Game) lane; a running job wins over queued ones. */
-  function motionResultStatus(jobs, lane = viewLane()) {
-    const active = (jobs || []).filter((j) => jobLane(j) === lane && (j.status === "running" || j.status === "queued"));
-    const running = active.find((j) => j.status === "running");
-    if (running) return { state: "busy", pct: Math.max(0, Math.min(100, Math.round(Number(running.progress) || 0))) };
-    return { state: active.length ? "queued" : "idle", pct: 0 };
-  }
-
-  /** A Motion video that finished while Result was not on screen leaves a Ready mark. */
-  function noteMotionResults(prevStatus) {
-    for (const lane of VIEW_LANES) {
-      const fresh = (state.jobs || []).some((j) => {
-        if (jobLane(j) !== lane || j.status !== "done" || !j.output?.url) return false;
-        const was = prevStatus[j.id];
-        const joined = !was && j.mode === "motion_long" && j.motion_long_id === state.pendingMotionLongId;
-        return (was && was !== "done") || joined;
-      });
-      if (!fresh || (inMotionWorkspace() && viewLane() === lane && state.motionView === "result")) continue;
-      state[unseenKey(lane)] = true;
-      const live = $("motion-view-live");
-      if (live && viewLane() === lane) live.textContent = tt("motion.resultReadyTitle");
-    }
-  }
-
-  function syncMotionResultBadge() {
-    const tab = $("motion-view-result");
-    const badge = $("motion-view-badge");
-    if (!tab || !badge) return;
-    const status = motionResultStatus(state.jobs);
-    const kind = state[unseenKey(viewLane())] ? "ready" : status.state;
-    tab.dataset.state = kind;
-    badge.textContent =
-      kind === "ready" ? tt("motion.resultReady") : kind === "busy" ? `${status.pct}%` : kind === "queued" ? tt("motion.resultQueued") : "";
-    tab.title =
-      kind === "ready" ? tt("motion.resultReadyTitle")
-        : kind === "busy" ? tf("motion.resultBusyTitle", { pct: String(status.pct) })
-        : kind === "queued" ? tt("motion.resultQueuedTitle")
-        : tt("motion.viewResultTitle");
-    const body = $("mv-result-empty-body");
-    if (body) {
-      body.textContent =
-        status.state === "busy" ? tf("motion.resultEmptyBusy", { pct: String(status.pct) })
-          : status.state === "queued" ? tt("motion.resultEmptyQueued")
-          : tt(viewLane() === "game" ? "game.resultEmptyBody" : "motion.resultEmptyBody");
-    }
-  }
-
-  function bindMotionView() {
-    const host = $("motion-view");
-    if (!host) return;
-    host.addEventListener("click", (event) => {
-      const tab = event.target.closest("[data-motion-view]");
-      if (tab) setMotionView(tab.dataset.motionView);
-    });
-    host.addEventListener("keydown", (event) => {
-      const step = { ArrowLeft: -1, ArrowRight: 1, Home: "first", End: "last" }[event.key];
-      if (step === undefined) return;
-      event.preventDefault();
-      const i = MOTION_VIEWS.indexOf(state.motionView);
-      const next = step === "first" ? MOTION_VIEWS[0]
-        : step === "last" ? MOTION_VIEWS[MOTION_VIEWS.length - 1]
-        : MOTION_VIEWS[(i + step + MOTION_VIEWS.length) % MOTION_VIEWS.length];
-      setMotionView(next, { focus: true });
-    });
-    document.addEventListener("h3-workspace", () => {
-      if (inMotionWorkspace() && state.motionView === "result") state[unseenKey(viewLane())] = false;
-      syncMotionRefPreview();
-      syncMotionResultBadge();
-    });
-    document.addEventListener("h3-lang", () => {
-      syncMotionRefPreview();
-      syncMotionResultBadge();
-    });
-    setMotionView("workspace");
-  }
-  bindMotionView();
 
   async function uploadImageToList(fileList, targetList, gridId, max, labelFn) {
     const files = Array.from(fileList || []);
@@ -2357,13 +2043,12 @@
     }
   }
 
-  const LORA_CATEGORIES = ["speed", "style", "motion", "speech", "camera", "swap", "other"];
+  const LORA_CATEGORIES = ["speed", "style", "motion", "speech", "camera", "other"];
   function loraCategory(spec) {
     let custom = {};
     try { custom = JSON.parse(localStorage.getItem("h3-lora-categories") || "{}"); } catch {}
     if (LORA_CATEGORIES.includes(custom[spec.file])) return custom[spec.file];
     const name = (spec.id + " " + spec.file + " " + spec.label).toLowerCase();
-    if (/face[-_ ]?swap|character[-_ ]?swap/.test(name)) return "swap";
     if (/natural[-_ ]?face[-_ &]*speech|nafasp/.test(name)) return "speech";
     if (/camera[-_ ]?motion/.test(name)) return "camera";
     if (LORA_CATEGORIES.includes(spec.category)) return spec.category;
@@ -5146,7 +4831,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     if (state.studioWorkspace !== "director") {
       state.studioWorkspace = "director";
       document.body.classList.add("ws-director");
-      document.body.classList.remove("ws-scene", "ws-motion", "ws-music");
+      document.body.classList.remove("ws-scene", "ws-game", "ws-music");
       $("view-studio")?.classList.remove("hidden");
       $("view-music-video")?.classList.add("hidden");
       $("view-influencer")?.classList.add("hidden");
@@ -7876,9 +7561,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     if (typeof d === "string" && d.trim()) return d;
     if (typeof d === "object" && d !== null) {
       if (typeof d.code === "string" && d.code.startsWith("lora.")) return tt(d.code);
-      if (typeof d.code === "string" && d.code.startsWith("sketch.")) {
-        return tf(d.code, { files: (Array.isArray(d.missing) ? d.missing : []).join(", ") });
-      }
       if (typeof d.code === "string" && d.code.startsWith("game.")) return tf(d.code, { detail: d.detail || "" });
       if (typeof d.message === "string" && d.message.trim()) return d.message;
       if (typeof d.detail === "string" && d.detail.trim()) return d.detail;
@@ -8067,7 +7749,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
   async function directorChatRequest(message, onProgress) {
     const targetContext = directorTargetContext();
     const instructions = {
-      motion: "Help operate the active Motion workspace. Preserve the uploaded motion video and identity references. Write prompts for the selected Motion mode, not a standalone film. Return ready prompts in brief.shots when requested. Do not require a production-purpose selection.",
       music: "Help operate the Music Video workspace with its selected song interval and performer image. Write visual performance directions in brief.shots. Keep the requested section count. Normal mode uses the song as an audio reference. Continuum has an explicit experimental Sing the song option using the scene's exact audio interval as Driving Audio. Do not promise exact lip sync; visual-only Continuum uses song playback without audio guidance.",
       game: "Help operate Game / Sprites using its selected character and animations. Return a static character description of at most 400 characters in brief.shots[0].h3Prompt. Existing animation templates handle movement, fixed camera and background. Do not introduce cinematic camera movement or scenery.",
       influencer: "The AI Influencer workspace is in development. Help plan the request within that context.",
@@ -8903,16 +8584,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
           applied = await window.H3MusicProduction?.applyDirector?.(texts, { queue });
         } else if (target === "game") {
           applied = await window.H3GameDirector?.apply?.(texts, { queue });
-        } else if (target === "motion") {
-          setQueueFromTexts(texts);
-          $("prompt").value = texts[0];
-          applied = true;
-          if (queue) {
-            for (const text of texts) {
-              $("prompt").value = text;
-              if (!await submitGenerate()) { applied = false; break; }
-            }
-          }
         } else {
           toast(document.documentElement.lang === "tr" ? "Bu bölüm geliştirme aşamasında." : "This workspace is in development.");
         }
@@ -9136,10 +8807,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     const newly = [];
     for (const j of state.jobs || []) {
       const was = prevStatus[j.id];
-      // A joined Motion Transfer appears already done, so it never "flips".
-      const joined = !was && j.mode === "motion_long" && j.motion_long_id === state.pendingMotionLongId;
-      if (!(j.status === "done" && j.output?.url && ((was && was !== "done") || joined))) continue;
-      if (joined) state.pendingMotionLongId = null;
+      if (!(j.status === "done" && j.output?.url && was && was !== "done")) continue;
       if (jobLane(j) === "director" && filmId && String(j.film_id || "") !== filmId) continue;
       newly.push(j);
     }
@@ -9153,23 +8821,21 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     selectJob(newly[0], { play: true, quiet: true });
   }
 
-  const PROD_LANES = ["scene", "director", "motion"];
-  const MOTION_MODES = ["v2v", "motion_long"];
+  const PROD_LANES = ["scene", "director", "game"];
 
   function normLane(lane) {
     return PROD_LANES.includes(lane) ? lane : "scene";
   }
 
   function laneLabel(lane) {
-    return lane === "director" ? tt("prod.laneDirector") : lane === "motion" ? tt("prod.laneMotion")
+    return lane === "director" ? tt("prod.laneDirector") : lane === "game" ? tt("prod.laneGame")
       : tt("prod.laneScene");
   }
 
   function jobLane(j) {
     const lane = String(j?.lane || "").trim().toLowerCase();
     if (lane === "director") return lane;
-    // Older Motion Transfer records were saved with lane "scene".
-    if (lane === "motion" || MOTION_MODES.includes(j?.mode)) return "motion";
+    if (lane === "game") return lane;
     if (lane === "scene") return lane;
     if (j?.cinema_batch || j?.batch_id) return "director";
     return "scene";
@@ -9186,7 +8852,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
 
   function refreshStudioWorkspaceChrome() {
     const ws = normLane(state.studioWorkspace);
-    const key = ws === "director" || ws === "motion" ? ws : "scene";
+    const key = ws === "director" ? ws : "scene";
     const titleEl = $("scene-zone-title");
     const subEl = $("scene-zone-sub");
     if (titleEl) titleEl.textContent = tt(`ws.${key}Title`);
@@ -9199,7 +8865,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     state.studioWorkspace = next;
     document.body.classList.toggle("ws-director", next === "director");
     document.body.classList.toggle("ws-scene", next === "scene");
-    document.body.classList.toggle("ws-motion", next === "motion");
+    document.body.classList.toggle("ws-game", next === "game");
     document.body.classList.toggle("ws-music", next === "music");
     $("view-studio")?.classList.toggle("hidden", next === "music" || next === "influencer");
     $("view-music-video")?.classList.toggle("hidden", next !== "music");
@@ -9212,10 +8878,9 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     });
     // Landing unused — Direktör opens cinema dock directly
     $("panel-workspace-director")?.classList.add("hidden");
-    $("panel-workspace-scene")?.classList.toggle("hidden", next === "director");
+    $("panel-workspace-scene")?.classList.toggle("hidden", next === "director" || next === "game");
     refreshStudioWorkspaceChrome();
-    if (next === "motion" && state.produceMode !== "v2v") setProduceMode("v2v");
-    if (next === "scene" && (state.produceMode === "v2v" || state.produceMode === "cinema")) setProduceMode("t2v");
+    if (next === "scene" && state.produceMode === "cinema") setProduceMode("t2v");
     if (changed) {
       if (next !== "influencer") setProdLane(next === "music" ? "scene" : next);
       if (next === "director") {
@@ -9330,346 +8995,8 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     });
   })();
 
-  // Long Motion card.
-  function motionLongGroups(jobs) {
-    const groups = new Map();
-    for (const j of jobs) {
-      const id = j.motion_long_id;
-      if (!id) continue;
-      const group = groups.get(id) || { id, parts: [], final: null };
-      if (j.mode === "motion_long") group.final = j;
-      else group.parts.push(j);
-      groups.set(id, group);
-    }
-    for (const group of groups.values()) {
-      group.parts.sort((a, b) => (Number(a.motion_long_index) || 0) - (Number(b.motion_long_index) || 0));
-    }
-    return groups;
-  }
-
-  // One state per long job: a failed part blocks the chain, finished parts are never redone.
-  function motionLongSummary(group) {
-    const parts = group.parts;
-    const total = Math.max(parts.length, Number(parts[0]?.motion_long_total) || 0, group.final?.motion_long_parts?.length || 0);
-    const done = parts.filter((p) => p.status === "done").length;
-    const running = parts.find((p) => p.status === "running");
-    const failed = parts.find((p) => p.status === "error" || p.status === "cancelled");
-    const queued = parts.some((p) => p.status === "queued");
-    const merge = parts.find((p) => p.motion_long_merge)?.motion_long_merge || "";
-    const mergeError = parts.find((p) => p.motion_long_error)?.motion_long_error || "";
-    const busy = !!running || queued;
-    const out = {
-      state: "queued", total, done, index: 0, partPct: 0, error: "",
-      pct: total ? Math.round((100 * done) / total) : 0,
-      canResume: false, canMerge: false, canStop: busy, canDelete: !busy && merge !== "running",
-    };
-    if (group.final) return { ...out, state: "done", done: total, pct: 100, canStop: false };
-    if (running) {
-      const partPct = Math.max(0, Math.min(100, Number(running.progress) || 0));
-      return { ...out, state: "running", index: Number(running.motion_long_index) || done + 1, partPct,
-        pct: total ? Math.round((100 * (done + partPct / 100)) / total) : 0 };
-    }
-    if (failed) {
-      return { ...out, state: "failed", index: Number(failed.motion_long_index) || 0, error: String(failed.error || ""),
-        canResume: !queued };
-    }
-    if (queued) return out;
-    if (done < total) return { ...out, state: "incomplete" };
-    if (merge === "running") return { ...out, state: "merging" };
-    if (merge === "error") return { ...out, state: "mergeError", error: mergeError, canMerge: done === total };
-    return { ...out, state: "waitingMerge", canMerge: done === total };
-  }
-  // End long Motion card.
-
-  async function motionLongAction(button, url, okText) {
-    button.disabled = true;
-    try {
-      const r = await fetch(url, { method: "POST" });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(errDetail(data));
-      toast(typeof okText === "function" ? okText(data) : okText);
-      await refreshJobs();
-    } catch (err) {
-      toast(String(err.message || err));
-      button.disabled = false;
-    }
-  }
-
-  function renderMotionLongCard(group) {
-    const sum = motionLongSummary(group);
-    const first = group.parts[0] || group.final || {};
-    const li = document.createElement("li");
-    li.className = "job-long";
-    if (sum.state === "running") li.classList.add("job-running");
-    const rowState = { done: "done", running: "running", merging: "running", queued: "queued", waitingMerge: "queued",
-      failed: "error", mergeError: "error", incomplete: "error" }[sum.state];
-    if (rowState) li.classList.add("job-state-" + rowState);
-    const left = document.createElement("div");
-    const title = htmlEsc(String(first.scene_title || first.motion_long_prompt || first.prompt || "").slice(0, 60));
-    const stClass = { done: "st-done", running: "st-run", merging: "st-run", failed: "st-err", mergeError: "st-err", incomplete: "st-err" }[sum.state] || "";
-    const stText = {
-      done: tf("mlong.done", { n: sum.total }),
-      running: tf("mlong.running", { i: sum.index, n: sum.total, pct: Math.round(sum.partPct) }),
-      queued: tf("mlong.queued", { done: sum.done, n: sum.total }),
-      failed: tf("mlong.failed", { i: sum.index, error: sum.error.slice(0, 90) }),
-      merging: tt("mlong.merging"),
-      mergeError: tf("mlong.mergeError", { error: sum.error.slice(0, 90) }),
-      waitingMerge: tt("mlong.waitingMerge"),
-      incomplete: tf("mlong.incomplete", { done: sum.done, n: sum.total }),
-    }[sum.state];
-    left.innerHTML = `<strong class="job-long-title">${htmlEsc(tf("mlong.title", { n: sum.total }))}</strong>`
-      + `${title ? ` · ${title}` : ""}<br><span class="${stClass}">${htmlEsc(stText)}</span>`;
-    left.title = sum.error || first.motion_long_prompt || first.prompt || "";
-    const track = document.createElement("div");
-    track.className = "job-long-parts";
-    track.setAttribute("role", "progressbar");
-    track.setAttribute("aria-valuemin", "0");
-    track.setAttribute("aria-valuemax", "100");
-    track.setAttribute("aria-valuenow", String(sum.pct));
-    for (let i = 0; i < sum.total; i += 1) {
-      const part = group.parts.find((p) => Number(p.motion_long_index) === i + 1);
-      const status = group.final ? "done" : part?.status || "missing";
-      const seg = document.createElement("span");
-      seg.className = `job-long-seg seg-${status}`;
-      if (status === "running") seg.style.setProperty("--seg-pct", `${sum.partPct}%`);
-      const name = status === "missing" ? tt("mlong.partMissing") : tt("job." + status);
-      seg.title = tf("mlong.partStatus", { i: i + 1, status: name.startsWith("job.") ? status : name });
-      track.appendChild(seg);
-    }
-    left.appendChild(track);
-    const right = document.createElement("div");
-    right.className = "job-actions";
-    const prompt = first.motion_long_prompt || first.prompt;
-    if (prompt) {
-      const cp = document.createElement("button");
-      cp.textContent = tt("job.prompt");
-      cp.className = "btn-ghost";
-      cp.title = tt("job.promptTitle");
-      cp.onclick = (e) => {
-        e.stopPropagation();
-        openPromptView(prompt, jobProductionMeta(group.final || first), first.seed, (group.final || first).id);
-      };
-      right.appendChild(cp);
-    }
-    if (group.final) {
-      const play = document.createElement("button");
-      play.textContent = tt("job.play");
-      play.className = "btn-secondary job-action-main";
-      play.onclick = () => {
-        selectJob(group.final, { autoplay: true });
-        showMotionResult();
-      };
-      right.appendChild(play);
-    }
-    if (sum.canResume) {
-      const resume = document.createElement("button");
-      resume.textContent = tt("mlong.resume");
-      resume.title = tt("mlong.resumeTitle");
-      resume.className = "btn-secondary job-action-main";
-      resume.onclick = (e) => {
-        e.stopPropagation();
-        void motionLongAction(resume, `/api/motion-transfer/long/${group.id}/resume`,
-          (data) => tf("mlong.resumed", { n: data.count || 0 }));
-      };
-      right.appendChild(resume);
-    }
-    if (sum.canMerge) {
-      const merge = document.createElement("button");
-      merge.textContent = tt("mlong.retryMerge");
-      merge.className = "btn-secondary job-action-main";
-      merge.onclick = (e) => {
-        e.stopPropagation();
-        void motionLongAction(merge, `/api/motion-transfer/long/${group.id}/assemble`, tt("mlong.merged"));
-      };
-      right.appendChild(merge);
-    }
-    if (sum.canStop) {
-      const stop = document.createElement("button");
-      stop.textContent = tt("job.stop");
-      stop.className = "btn-ghost btn-job-stop";
-      stop.onclick = async (e) => {
-        e.stopPropagation();
-        if (!tConfirm("mlong.stopConfirm")) return;
-        stop.disabled = true;
-        // Later parts first, so the worker never starts the next part of a chain being stopped.
-        const live = group.parts.filter((p) => p.status === "queued" || p.status === "running").reverse();
-        for (const part of live) {
-          await fetch(`/api/jobs/${part.id}/cancel`, { method: "POST" }).catch(() => {});
-        }
-        tToast("toast.stopped");
-        await refreshJobs();
-      };
-      right.appendChild(stop);
-    }
-    if (sum.canDelete) {
-      const rm = document.createElement("button");
-      rm.textContent = tt("job.del");
-      rm.className = "btn-ghost job-action-delete";
-      rm.onclick = async (e) => {
-        e.stopPropagation();
-        if (!tConfirm("mlong.deleteConfirm")) return;
-        rm.disabled = true;
-        const ids = [group.final, ...group.parts].filter(Boolean).map((j) => j.id);
-        let failure = "";
-        for (const id of ids) {
-          const r = await fetch(`/api/jobs/${id}?delete_files=true`, { method: "DELETE" }).catch(() => null);
-          if (!r?.ok) failure = failure || errDetail(await r?.json().catch(() => ({})) || {});
-          else if (state.selectedJobId === id) clearPlayer();
-        }
-        if (failure) toast(failure);
-        else tToast("toast.recordDeleted");
-        await refreshJobs();
-      };
-      right.appendChild(rm);
-    }
-    li.appendChild(left);
-    li.appendChild(right);
-    return li;
-  }
-
-  // Sketch frame review.
-  function sketchReviewState(job) {
-    if (!job) return "empty";
-    if (job.video_job_id) return "approved";
-    if (job.status === "error" || job.status === "cancelled") return "error";
-    if (job.status === "done") return job.frame_url ? "awaiting" : "error";
-    return job.status === "running" ? "framing" : "queued";
-  }
-
-  // The card the user last created wins; otherwise the newest frame still in progress or waiting on them.
-  function pickSketchReview(jobs, storedId) {
-    const frames = jobs.filter((j) => j.mode === "sketch_frame");
-    const stored = storedId && frames.find((j) => j.id === storedId);
-    if (stored) return stored;
-    return frames
-      .filter((j) => ["queued", "framing", "awaiting"].includes(sketchReviewState(j)))
-      .sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0))[0] || null;
-  }
-  // End sketch frame review.
-
-  const SKETCH_REVIEW_KEY = "h3.sketchReviewId";
-  const sketchReview = { id: "", textFor: "", busy: false, seen: {} };
-
-  function storedSketchReviewId() {
-    try { return localStorage.getItem(SKETCH_REVIEW_KEY) || ""; } catch { return ""; }
-  }
-
-  function setSketchReviewId(id) {
-    try { localStorage.setItem(SKETCH_REVIEW_KEY, id || ""); } catch {}
-  }
-
-  function renderSketchReview() {
-    const box = $("sk-review");
-    if (!box) return;
-    const job = pickSketchReview(state.jobs || [], storedSketchReviewId());
-    const st = sketchReviewState(job);
-    const prev = job ? sketchReview.seen[job.id] : "";
-    if (job) {
-      if (prev && prev !== st && st === "awaiting") toast(tt("sketch.frameReady"));
-      sketchReview.seen[job.id] = st;
-    }
-    sketchReview.id = job?.id || "";
-    box.dataset.state = st;
-    const label = {
-      queued: tt("sketch.stateQueued"),
-      framing: tt("sketch.stateFraming"),
-      awaiting: tt("sketch.stateAwaiting"),
-      approved: tt("sketch.stateApproved"),
-      error: tt("sketch.stateError"),
-    }[st] || "";
-    $("sk-review-state").textContent = label;
-    const img = $("sk-review-img");
-    const url = job?.frame_url || "";
-    if (url && img.getAttribute("src") !== url) img.src = url;
-    img.hidden = !url;
-    $("sk-review-frame").disabled = !url;
-    const empty = $("sk-review-empty");
-    empty.hidden = !!url && st !== "error";
-    empty.textContent = st === "error"
-      ? `${tt("sketch.stateError")}: ${String(job?.error || "").slice(0, 240)}`
-      : !url && (st === "queued" || st === "framing")
-        ? (localizeSystemLabel(job?.progress_label) || label)
-        : tt("sketch.reviewEmpty");
-    const bar = $("sk-review-bar");
-    bar.hidden = st !== "framing";
-    bar.firstElementChild.style.width = `${Math.max(0, Math.min(100, Number(job?.progress) || 0))}%`;
-    const text = $("sk-review-text");
-    if (job && sketchReview.textFor !== job.id) {
-      text.value = job.sketch_args?.text || "";
-      sketchReview.textFor = job.id;
-    }
-    text.disabled = !job;
-    $("sk-review-regen").disabled = sketchReview.busy || !job || st === "queued" || st === "framing";
-    $("sk-review-animate").disabled = sketchReview.busy || st !== "awaiting";
-  }
-
-  async function sketchReviewPost(path, body, onOk) {
-    if (!sketchReview.id || sketchReview.busy) return;
-    sketchReview.busy = true;
-    renderSketchReview();
-    try {
-      const r = await fetch(`/api/sketch/${sketchReview.id}/${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(errDetail(data));
-      onOk(data);
-      await refreshJobs();
-    } catch (err) {
-      noteGenerate(String(err.message || err));
-    } finally {
-      sketchReview.busy = false;
-      renderSketchReview();
-    }
-  }
-
-  function bindSketchReview() {
-    $("sk-review-frame")?.addEventListener("click", () => {
-      const job = (state.jobs || []).find((j) => j.id === sketchReview.id);
-      if (job?.frame_url) openCinemaStill(job.frame_url, job.scene_title || "");
-    });
-    $("sk-review-regen")?.addEventListener("click", () => {
-      void sketchReviewPost("regenerate", {
-        sketch_text: $("sk-review-text").value.trim(),
-        sketch_method: window.h3SketchMethod?.() || "edit",
-        sketch_fidelity: window.h3SketchFidelity?.() || "balanced",
-      }, (job) => {
-        setSketchReviewId(job.id);
-        sketchReview.textFor = job.id;
-        noteGenerate(tt("sketch.regenQueued"));
-      });
-    });
-    $("sk-review-animate")?.addEventListener("click", () => {
-      const typed = String(window.getContinuumMainPrompt?.() || $("prompt")?.value || "").trim();
-      void sketchReviewPost("animate", typed ? { prompt: withStyleLock(typed) } : {}, (data) => {
-        setProdLane("motion");
-        noteGenerate(tt(data.duplicate ? "sketch.animateDuplicate" : "sketch.animateQueued"));
-      });
-    });
-  }
-
-  function openSketchReview(id) {
-    setSketchReviewId(id);
-    sketchReview.textFor = "";
-    if (!document.body.classList.contains("ws-motion")) document.querySelector('#workspace-switch .chip[data-ws="motion"]')?.click();
-    if (window.h3MotionSource?.() !== "sketch") document.querySelector('#motion-source [data-motion-source="sketch"]')?.click();
-    setMotionView("workspace");
-    renderSketchReview();
-    $("sk-review")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }
-
-  function syncGenerateLabel() {
-    const btn = $("btn-generate");
-    if (!btn) return;
-    const sketchSource = document.body.classList.contains("ws-motion") && window.h3MotionSource?.() === "sketch";
-    btn.textContent = tt(sketchSource ? "sketch.makeFrame" : "prompt.generate");
-  }
-
   function renderJobs() {
     if (state.queueDragging) return;
-    renderSketchReview();
     const ul = $("job-list");
     // Active = eski üretim sırası (FIFO). Finished = yeniler üstte (40 cap), durumdan bağımsız.
     const byRecent = (a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0);
@@ -9692,9 +9019,9 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     const jobListKeys = jobs.map((j) => [
       j.id, j.status, j.mode, j.queue_position || "", j.batch_index || "", j.batch_total || "",
       j.scene_title || "", j.low_step_warning ? 1 : 0, String(j.error || "").slice(0, 60),
-      j.output?.url || "", j.motion_long_id || "", j.director_parent_id || "", j.sheet_attached ? 1 : 0,
+      j.output?.url || "", j.director_parent_id || "", j.sheet_attached ? 1 : 0,
     ].join("\u001f")).join("\n") + "\n" + state.prodLane + "\n" + (document.documentElement.lang || "");
-    const patchJobs = state.prodLane !== "motion" && jobListKeys === state.jobListKeys && ul.querySelector("li[data-job-id]");
+    const patchJobs = jobListKeys === state.jobListKeys && ul.querySelector("li[data-job-id]");
     const keepJobScroll = ul.scrollTop;
     if (patchJobs) {
       for (const j of jobs) {
@@ -9721,17 +9048,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
           : `${label} · ${tt("prod.queue")}`;
     }
     const activeOrder = new Map(active.map((j, i) => [j.id, i + 1]));
-    const longGroups = state.prodLane === "motion" ? motionLongGroups(laneJobs) : new Map();
-    const shownLong = new Set();
     if (!patchJobs) for (const j of jobs) {
-      const longGroup = longGroups.get(j.motion_long_id);
-      if (longGroup) {
-        if (!shownLong.has(longGroup.id)) {
-          shownLong.add(longGroup.id);
-          ul.appendChild(renderMotionLongCard(longGroup));
-        }
-        continue;
-      }
       const li = document.createElement("li");
       if (j.director_parent_id) li.classList.add('job-director-child');
       if (j.status === "running") li.classList.add("job-running");
@@ -9753,10 +9070,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
         ? `<span class="job-sira">#${activeOrder.get(j.id)}</span> `
         : "";
       const stName = tt("job." + j.status);
-      let stText = stName.indexOf("job.") === 0 ? j.status : stName;
-      if (j.mode === "sketch_frame" && j.status === "done") {
-        stText = tt(sketchReviewState(j) === "approved" ? "sketch.stateApproved" : "sketch.stateAwaiting");
-      }
+      const stText = stName.indexOf("job.") === 0 ? j.status : stName;
       left.innerHTML = `${sira}<span class="${st}">${stText}</span>${pct} · ${htmlEsc((j.scene_title || j.prompt || "").slice(0, 60))}${err}${lowSteps}`;
       if (j.director_chain_role) {
         const badge = document.createElement('small');
@@ -9780,18 +9094,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
         grip.setAttribute("aria-hidden", "true");
         left.prepend(grip);
       }
-      const stillJob = j.mode === "qwen_sheet" || j.mode === "qwen_frame" || j.mode === "sketch_frame";
-      if (j.mode === "sketch_frame" && j.frame_url) {
-        const still = document.createElement("img");
-        still.className = "job-still";
-        still.src = j.frame_url;
-        still.alt = "";
-        still.onclick = (e) => {
-          e.stopPropagation();
-          openCinemaStill(j.frame_url, j.scene_title || "");
-        };
-        left.prepend(still);
-      }
+      const stillJob = j.mode === "qwen_sheet" || j.mode === "qwen_frame";
       if (stillJob && j.status === "running") {
         const track = document.createElement("div");
         track.className = "job-inline-progress";
@@ -9837,16 +9140,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
         };
         right.appendChild(cp);
       }
-      if (j.mode === "sketch_frame" && (j.status === "done" || j.status === "error")) {
-        const review = document.createElement("button");
-        review.textContent = tt("sketch.reviewTitle");
-        review.className = `${sketchReviewState(j) === "awaiting" ? "btn-secondary" : "btn-ghost"} job-action-main`;
-        review.onclick = (e) => {
-          e.stopPropagation();
-          openSketchReview(j.id);
-        };
-        right.appendChild(review);
-      }
       if (j.status === "done") {
         if (!stillJob) {
           const b = document.createElement("button");
@@ -9854,7 +9147,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
           b.className = "btn-secondary job-action-main";
           b.onclick = () => {
             selectJob(j, { autoplay: true });
-            showMotionResult();
           };
           right.appendChild(b);
         }
@@ -10412,7 +9704,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
           setClipPrompt(j.prompt || "", meta, j.seed);
           toast(tf("gallery.archiveMeta", { meta }));
         }
-        showMotionResult();
         $("view-gallery").classList.add("hidden");
         closePromptView();
       };
@@ -10634,9 +9925,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
       }
       renderJobs();
       document.dispatchEvent(new CustomEvent("h3-jobs", { detail: { jobs: state.jobs } }));
-      noteMotionResults(prevStatus);
       autoPlayNewestFinished(prevStatus);
-      syncMotionResultBadge();
       fillContinueSource();
       if (!$("view-cinema")?.classList.contains("hidden")) {
         syncCinemaShotJobs();
@@ -10806,67 +10095,9 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     if (hint && msg) hint.textContent = msg;
   }
 
-  const SKETCH_DEFAULT_PROMPT = "The drawn scene comes to life with natural, gentle motion.";
-
-  async function submitSketch(prompt) {
-    const blob = await window.h3SketchBlob?.();
-    if (!blob) {
-      noteGenerate(tt("sketch.needDrawing"));
-      return false;
-    }
-    const btn = $("btn-generate");
-    if (btn) btn.disabled = true;
-    try {
-      const speedSettingsApplied = await pendingSpeedSpectrumApply;
-      await waitForDraftLora();
-      if (!speedSettingsApplied) throw Error(window.h3Lang?.() !== "tr"
-        ? "Acceleration settings could not be saved; retry before generating."
-        : "Hızlandırma ayarı kaydedilemedi; üretmeden önce tekrar deneyin.");
-      await h3AccelerationLatestSave;
-      noteGenerate(tt("sketch.uploading"));
-      const form = new FormData();
-      form.append("file", blob, "sketch.png");
-      const upload = await fetch("/api/refs/upload", { method: "POST", body: form });
-      const ref = await upload.json().catch(() => ({}));
-      if (!upload.ok) throw new Error(errDetail(ref));
-      const body = {
-        project_id: localStorage.getItem("h3.activeProject") || null,
-        scene_id: localStorage.getItem("h3.activeScene") || null,
-        prompt: withStyleLock(prompt || SKETCH_DEFAULT_PROMPT),
-        duration: state.duration,
-        aspect: state.aspect || "16:9",
-        quality: state.quality,
-        seed: numOr("seed", -1),
-        ...collectGenerateKnobs(),
-        sketch_name: ref.name,
-        sketch_text: prompt,
-        sketch_style: state.projectStyle || null,
-        sketch_fidelity: window.h3SketchFidelity?.() || "balanced",
-        sketch_method: window.h3SketchMethod?.() || "edit",
-      };
-      const r = await fetch("/api/sketch/frame", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(errDetail(data));
-      setSketchReviewId(data.id);
-      setProdLane("motion");
-      noteGenerate(tt("sketch.queued"));
-      await refreshJobs();
-      return true;
-    } catch (e) {
-      noteGenerate(String(e.message || e));
-      return false;
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-  }
-
   async function submitGenerate() {
     const typed = $("prompt")?.value.trim() || "";
-    const sectionPrompt = state.produceMode === "v2v" ? "" : String(window.getContinuumMainPrompt?.() || "").trim();
+    const sectionPrompt = String(window.getContinuumMainPrompt?.() || "").trim();
     let prompt = sectionPrompt || typed;
     if (handmadeSceneWorkflow()) {
       const sections = window.getVideoWorkflowPayload?.().continuum_segment_prompts;
@@ -10875,7 +10106,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
         return;
       }
     }
-    if (!prompt && state.produceMode !== "v2v") {
+    if (!prompt) {
       noteGenerate(tf("toast.writePrompt"));
       return false;
     }
@@ -10892,7 +10123,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     const isContinue = mode === "continue";
     const isRef = mode === "ref";
     const isFace = mode === "face";
-    const isV2v = mode === "v2v";
     const isI2v = mode === "t2v" && state.newVideoInput === "i2v";
     if (isContinue) {
       await fillContinueSource();
@@ -10912,35 +10142,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
       noteGenerate(tf("toast.faceNeedPortrait"));
       return false;
     }
-    if (isV2v && window.h3MotionSource?.() === "sketch") return submitSketch(prompt);
-    if (isV2v && !state.v2vVideos.length) {
-      noteGenerate(tf("toast.v2vNeedMedia"));
-      return false;
-    }
-    const isSwap = isV2v && state.v2vKind === "swap";
-    if (isSwap && !prompt && state.v2vImages.length) {
-      prompt = "Replace the main person in <Video 1> with the character in <Picture 1>. Keep the reference character face, hair and clothing. Follow the source pose, gaze, expression and movement. Preserve the scene, camera and other people. No added dialogue, captions or cuts.";
-    }
-    const faceSwapEnabled = isV2v && !isSwap && !!$("v2v-face-swap")?.checked;
-    const isFaceSwap = faceSwapEnabled && state.v2vImages.length > 0;
-    if (isV2v && !prompt && !isFaceSwap) {
-      noteGenerate(tf(faceSwapEnabled ? "toast.v2vFaceNeedImage" : "toast.writePrompt"));
-      return false;
-    }
-    let swapLora = null;
-    if (isSwap) {
-      if (!state.v2vImages.length) {
-        noteGenerate(tf("toast.v2vSwapNeedImage"));
-        return false;
-      }
-      swapLora = $("v2v-swap-model")?.value === "character-swap-v15"
-        ? readyLora("character-swap-v15") || readyLora("file:h3_character_swap_v1.5.safetensors")
-        : readyLora("character-swap");
-      if (!swapLora) {
-        noteGenerate(tf("toast.v2vSwapLora"));
-        return false;
-      }
-    }
     if (isI2v && !state.firstFrameName) {
       noteGenerate(tt("scene.firstFrame"));
       return false;
@@ -10955,27 +10156,11 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
         ? "Acceleration settings could not be saved; retry before generating."
         : "Hızlandırma ayarı kaydedilemedi; üretmeden önce tekrar deneyin.");
       await h3AccelerationLatestSave;
-      const faceLora = isFaceSwap ? readyLora("face-swap") : null;
-      if (isFaceSwap && !faceLora) {
-        noteGenerate(tf("toast.v2vFaceLora"));
-        return false;
-      }
-      if (isFaceSwap && $("v2v-face-lock")?.checked && !state.faceLock?.label) {
-        noteGenerate(tt("v2v.faceLockPick"));
-        return false;
-      }
-      const characterLockOn = isSwap && !!$("v2v-character-lock")?.checked;
-      if (characterLockOn && !state.characterLock?.label) {
-        noteGenerate(tt("v2v.characterLockPick"));
-        return false;
-      }
       const faceLockOn = !!$("face-lock-chain")?.checked && state.faceImages.length > 0;
       const body = {
         project_id: localStorage.getItem("h3.activeProject") || null,
         scene_id: localStorage.getItem("h3.activeScene") || null,
-        prompt: isFaceSwap
-          ? [V2V_FACE_SWAP_PROMPT, state.faceLock?.label ? `Face lock: change only the ${state.faceLock.label}. Leave every other face unchanged.` : "", prompt].filter(Boolean).join("\n\n")
-          : [withStyleLock(prompt), characterLockOn && state.characterLock?.label ? `Character lock: change only the ${state.characterLock.label}. Leave every other person and object unchanged.` : ""].filter(Boolean).join("\n\n"),
+        prompt: withStyleLock(prompt),
         ...window.getSceneAudioPayload?.(),
         ...sceneAssetReferences?.payload(),
         duration: state.duration,
@@ -10989,16 +10174,14 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
           ? "continue"
           : isFace
             ? "face"
-            : isV2v
-              ? "v2v"
-              : isRef
-                ? "ref"
-                : isI2v
-                  ? "i2v"
-                  : "t2v",
+            : isRef
+              ? "ref"
+              : isI2v
+                ? "i2v"
+                : "t2v",
         continue_from_job_id: isContinue ? state.continueFrom : null,
         audio_continuity: isContinue && !!$("continue-audio-continuity")?.checked,
-        ...(isV2v ? {} : window.getVideoWorkflowPayload?.()),
+        ...window.getVideoWorkflowPayload?.(),
         purpose: state.projectPurpose || null,
         silent_audio: state.projectSilent || state.projectPurpose === "music_video",
       };
@@ -11009,39 +10192,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
       if (isFace) {
         body.ref_images = state.faceImages.map((x) => x.name);
         body.ref_image_size = "max";
-      }
-      if (isV2v) {
-        body.ref_videos = state.v2vVideos.map((x) => x.name);
-        body.ref_images = state.v2vImages.map((x) => x.name);
-        body.ref_image_size = state.refImageSize || "match";
-        body.include_video_audio = !!$("v2v-include-audio")?.checked;
-        body.continuation_method = "standard";
-        body.join_method = "continuum";
-        body.segment_seconds = 5;
-        // The Motion tab hides the project type picker.
-        body.purpose = null;
-        body.silent_audio = false;
-      }
-      if (isFaceSwap) {
-        body.v2v_role = "face_swap";
-        body.prompt_rewriter_enabled = false;
-        if ($("v2v-face-lock")?.checked && state.faceLock?.label) body.face_lock = state.faceLock.label;
-        addLoraToBody(body, faceLora);
-      }
-      if (isSwap) {
-        body.v2v_role = "swap";
-        // A/B adapters are alternatives, never a stack of V1 + V1.5.
-        const versions = ["h3_character_swap_pro4500_1000.safetensors", "h3_character_swap_v1.5.safetensors"];
-        body.lora_name = String(body.lora_name || "").split("|").filter(name => !versions.includes(name)).join("|");
-        for (const name of versions) delete body.lora_strengths?.[name];
-        if (versions.includes((state.loraCatalog || []).find(spec => spec.id === body.lora_id)?.file)) body.lora_id = "";
-        addLoraToBody(body, swapLora);
-        body.lora_strengths = {...body.lora_strengths, [swapLora.file]: 1.0};
-        if (body.lora_id === swapLora.id) body.lora_strength = 1.0;
-        if (characterLockOn && state.characterLock?.label) {
-          body.face_lock = state.characterLock.label;
-          body.prompt_rewriter_enabled = false;
-        }
       }
       if (isI2v) {
         if (state.firstFrameName) body.first_frame_name = state.firstFrameName;
@@ -11060,8 +10210,7 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
       const vramPatch = await window.h3VramGuard?.confirm({
         quality: normalizeQuality(body.quality),
         duration: Number(body.duration) || 5,
-        motion: isV2v,
-        continuum: isV2v ? body.join_method === "continuum" : body.continuation_method === "continuum",
+        continuum: body.continuation_method === "continuum",
         refImages: (body.ref_images || []).length,
         canSplit: mode === "t2v" && !isI2v && !body.scene_audio_file && window.isDirectorContinuumReady?.() === true,
       }, (q) => resolveSize(body.aspect, q), window.h3VramTotalGb);
@@ -11070,28 +10219,21 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
         return false;
       }
       if (vramPatch) Object.assign(body, vramPatch);
-      // Motion Transfer always renders the whole reference video, part by part.
-      const r = await fetch(isV2v ? "/api/motion-transfer/long" : "/api/generate", {
+      const r = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(errDetail(data));
-      state.pendingMotionLongId = data.motion_long_id || null;
-      if (!isFaceSwap && data.prompt && (data.prompt_rewritten || !!$("prompt-rewriter-enabled")?.checked)) {
+      if (data.prompt && (data.prompt_rewritten || !!$("prompt-rewriter-enabled")?.checked)) {
         $("prompt").value = data.prompt;
       }
       state.selectedJobId = data.id;
       state.playerCleared = false;
       state.pendingContinueChild = isContinue ? data.id : null;
-      setProdLane(isV2v ? "motion" : "scene");
-      const queuedLabel = data.motion_long_id || data.join_method === "continuum"
-        ? tf("toast.v2vLongQueued", {
-          sec: Number(data.seconds || 0).toFixed(1),
-          n: String(data.join_method === "continuum" ? (data.continuum_prompts || []).length || 1 : data.count || 1),
-        })
-        : isContinue
+      setProdLane("scene");
+      const queuedLabel = isContinue
         ? faceLockOn
           ? tt("toast.continueFaceQueued")
           : tt("toast.continueQueued")
@@ -11145,11 +10287,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
   }
 
   $("btn-generate").onclick = () => submitGenerate();
-  bindSketchReview();
-  document.addEventListener("h3-motion-source", syncGenerateLabel);
-  document.addEventListener("h3-workspace", syncGenerateLabel);
-  document.addEventListener("h3-lang", () => { syncGenerateLabel(); renderSketchReview(); });
-  syncGenerateLabel();
   $("btn-fast-preset")?.addEventListener("click", () => applySpeedProfile("draft"));
   $("btn-speed-quick")?.addEventListener("click", () => applySpeedProfile("quick"));
   $("btn-speed-quality")?.addEventListener("click", () => applySpeedProfile("quality"));
@@ -11223,15 +10360,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
     if (state.cinemaLoaded && state.cinema) state.cinema.lora_selection = [...selected];
     updateLoraHint();
   }
-
-  const V2V_FACE_SWAP_PROMPT = "Edit <Video 1> on its original timeline. Change only the selected person's facial identity to the face in <Picture 1>. "
-    + "Use <Picture 1> for facial identity only. All composition, appearance outside the face and motion come from <Video 1>. "
-    + "Use the person specified in the prompt, or select the main person once when no target is specified. Track that same source identity through cuts, changes in camera angle and reflections. "
-    + "Preserve every other person's original face and hair, even in close-ups. When the target is absent or cannot be identified confidently, preserve the source shot. "
-    + "Match the target's original head pose, expressions, mouth shapes and lip timing to the source dialogue. Preserve the original gestures and keep hands and objects in front of the face where they cover it in the source. "
-    + "Match the original shots and cut times. Keep the framing, camera motion, lighting, people, animals, objects and scenery as they appear in each source frame. "
-    + "Preserve the target's source hairstyle, hairline, clothing and body. Match the replacement face to the source frame's light and shadows. "
-    + "Preserve the complete source video from its first frame to its last, including source audio and synchronization, with the selected face as the sole edited region.";
 
   function readyLora(id) {
     return (state.loraCatalog || []).find((spec) => spec.id === id && spec.file && spec.ready) || null;
@@ -12221,203 +11349,6 @@ async function pullCinemaLibraryAsset(kind, libraryId) {
   $("face-files")?.addEventListener("change", (e) => {
     syncFilePickName(e.target);
     void uploadRefFiles(e.target.files, "face");
-    e.target.value = "";
-  });
-  $("v2v-video-files")?.addEventListener("change", (e) => {
-    syncFilePickName(e.target);
-    void uploadVideoFiles(e.target.files, state.v2vVideos, "v2v-video-thumbs", { minSec: 4, maxSec: 60, maxCount: 1 });
-    e.target.value = "";
-  });
-  function setV2vKind(kind) {
-    state.v2vKind = kind === "swap" ? "swap" : "motion";
-    const swap = state.v2vKind === "swap";
-    document.querySelectorAll("#v2v-kind [data-v2v-kind]").forEach((button) => {
-      const selected = button.dataset.v2vKind === state.v2vKind;
-      button.classList.toggle("on", selected);
-      button.setAttribute("aria-pressed", String(selected));
-    });
-    $("v2v-hint-motion")?.classList.toggle("hidden", swap);
-    $("v2v-hint-swap")?.classList.toggle("hidden", !swap);
-    $("v2v-face-swap-option")?.classList.toggle("hidden", swap);
-    $("v2v-face-lock-box")?.classList.toggle("hidden", swap || !$("v2v-face-swap")?.checked);
-    $("v2v-character-lock-box")?.classList.toggle("hidden", !swap);
-    $("v2v-swap-model-field")?.classList.toggle("hidden", !swap);
-    void scanFaceLock();
-    void scanCharacterLock();
-    for (const [id, key] of [["v2v-motion-label", swap ? "v2v.swapVideo" : "v2v.motion"], ["v2v-look-label", swap ? "v2v.swapLook" : "v2v.look"]]) {
-      const label = $(id);
-      if (!label) continue;
-      label.setAttribute("data-i18n", key);
-      label.textContent = tt(key);
-    }
-  }
-  let faceLockToken = 0;
-  function faceLockCaption(face) {
-    const key = `v2v.face.${face.code || ""}`;
-    const text = tt(key);
-    return text && text !== key ? text : (face.label || "");
-  }
-  async function scanFaceLock() {
-    const token = ++faceLockToken;
-    const box = $("v2v-face-lock-box");
-    const faceOn = state.v2vKind !== "swap" && !!$("v2v-face-swap")?.checked;
-    box?.classList.toggle("hidden", !faceOn);
-    const note = $("v2v-face-lock-note");
-    const row = $("v2v-face-lock-faces");
-    if (!faceOn || !$("v2v-face-lock")?.checked) {
-      state.faceLock = null;
-      row?.replaceChildren();
-      if (note) note.textContent = tt("v2v.faceLockHint");
-      return;
-    }
-    const video = state.v2vVideos[0]?.name;
-    if (!video) {
-      state.faceLock = null;
-      row?.replaceChildren();
-      if (note) note.textContent = tt("v2v.faceLockNeedVideo");
-      return;
-    }
-    if (note) note.textContent = tt("v2v.faceLockScanning");
-    row?.replaceChildren();
-    let data = {};
-    try {
-      const response = await fetch("/api/face-lock/scan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ video }),
-      });
-      data = await response.json().catch(() => ({}));
-      if (token !== faceLockToken) return;
-      if (response.status === 404) {
-        state.faceLock = null;
-        if (note) note.textContent = tt("v2v.faceLockWait");
-        return;
-      }
-      if (!response.ok) throw new Error(data.detail || response.statusText);
-    } catch (error) {
-      if (token !== faceLockToken) return;
-      state.faceLock = null;
-      if (note) note.textContent = String(error.message || error);
-      return;
-    }
-    const faces = Array.isArray(data.faces) ? data.faces : [];
-    if (!faces.length) {
-      state.faceLock = null;
-      if (note) note.textContent = tt("v2v.faceLockNone");
-      return;
-    }
-    const kept = faces.find((face) => face.id === state.faceLock?.id) || null;
-    state.faceLock = kept;
-    if (note) note.textContent = tt("v2v.faceLockPick");
-    faces.forEach((face) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "face-lock-pick" + (kept && kept.id === face.id ? " on" : "");
-      const image = document.createElement("img");
-      image.alt = faceLockCaption(face);
-      image.src = face.url;
-      const caption = document.createElement("span");
-      caption.textContent = faceLockCaption(face);
-      button.append(image, caption);
-      button.addEventListener("click", () => {
-        state.faceLock = face;
-        row.querySelectorAll(".face-lock-pick").forEach((item) => item.classList.toggle("on", item === button));
-        if (note) note.textContent = faceLockCaption(face);
-      });
-      row?.appendChild(button);
-    });
-  }
-  let characterLockToken = 0;
-  async function scanCharacterLock() {
-    const token = ++characterLockToken;
-    const box = $("v2v-character-lock-box");
-    const swap = state.v2vKind === "swap";
-    box?.classList.toggle("hidden", !swap);
-    const note = $("v2v-character-lock-note");
-    const row = $("v2v-character-lock-faces");
-    if (!swap || !$("v2v-character-lock")?.checked) {
-      state.characterLock = null;
-      row?.replaceChildren();
-      if (note) note.textContent = tt("v2v.characterLockHint");
-      return;
-    }
-    const video = state.v2vVideos[0]?.name;
-    if (!video) {
-      state.characterLock = null;
-      row?.replaceChildren();
-      if (note) note.textContent = tt("v2v.characterLockNeedVideo");
-      return;
-    }
-    if (note) note.textContent = tt("v2v.characterLockScanning");
-    row?.replaceChildren();
-    let data = {};
-    try {
-      const response = await fetch("/api/face-lock/scan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ video }),
-      });
-      data = await response.json().catch(() => ({}));
-      if (token !== characterLockToken) return;
-      if (response.status === 404) {
-        state.characterLock = null;
-        if (note) note.textContent = tt("v2v.characterLockWait");
-        return;
-      }
-      if (!response.ok) throw new Error(data.detail || response.statusText);
-    } catch (error) {
-      if (token !== characterLockToken) return;
-      state.characterLock = null;
-      if (note) note.textContent = String(error.message || error);
-      return;
-    }
-    const faces = Array.isArray(data.faces) ? data.faces : [];
-    if (!faces.length) {
-      state.characterLock = null;
-      if (note) note.textContent = tt("v2v.characterLockNone");
-      return;
-    }
-    const kept = faces.find((face) => face.id === state.characterLock?.id) || null;
-    state.characterLock = kept;
-    if (note) note.textContent = tt("v2v.characterLockPick");
-    faces.forEach((face) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "face-lock-pick" + (kept && kept.id === face.id ? " on" : "");
-      const image = document.createElement("img");
-      image.alt = faceLockCaption(face);
-      image.src = face.url;
-      const caption = document.createElement("span");
-      caption.textContent = faceLockCaption(face);
-      button.append(image, caption);
-      button.addEventListener("click", () => {
-        state.characterLock = face;
-        row.querySelectorAll(".face-lock-pick").forEach((item) => item.classList.toggle("on", item === button));
-        if (note) note.textContent = faceLockCaption(face);
-      });
-      row?.appendChild(button);
-    });
-  }
-  $("v2v-face-swap")?.addEventListener("change", () => { void scanFaceLock(); });
-  $("v2v-face-lock")?.addEventListener("change", () => { void scanFaceLock(); });
-  $("v2v-character-lock")?.addEventListener("change", () => { void scanCharacterLock(); });
-  document.querySelectorAll("#v2v-kind [data-v2v-kind]").forEach((button) => {
-    button.addEventListener("click", () => setV2vKind(button.dataset.v2vKind));
-  });
-  $("v2v-swap-model")?.addEventListener("change", () => setV2vKind("swap"));
-  document.querySelectorAll(".file-pick.v2v-drop").forEach((zone) => {
-    for (const name of ["dragenter", "dragover"]) zone.addEventListener(name, () => zone.classList.add("is-dragover"));
-    for (const name of ["dragleave", "drop"]) zone.addEventListener(name, () => zone.classList.remove("is-dragover"));
-  });
-  $("v2v-image-files")?.addEventListener("change", (e) => {
-    syncFilePickName(e.target);
-    void uploadImageToList(
-      e.target.files,
-      state.v2vImages,
-      "v2v-image-thumbs",
-      9,
-      (i) => `Picture ${i + 1}`
-    );
     e.target.value = "";
   });
   async function refreshPromptRewriterStatus() {

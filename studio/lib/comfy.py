@@ -119,77 +119,6 @@ def enhance_ref_prompt(
     return prompt
 
 
-def enhance_video_ref_prompt(text: str, *, n_videos: int, role: str = "motion", n_images: int = 0, face_target: str = "") -> str:
-    """Give Ref2VA video inputs their required tags and a transform-first role.
-
-    Ref2VA only associates a connected video with the requested role when the
-    prompt explicitly names it as ``<Video N>``.  A plain "Video 1" sentence
-    is easy for the model to treat as descriptive text, which makes a motion
-    reference overwhelm the requested restyle.
-    """
-    prompt = (text or "").strip()
-    if n_videos <= 0:
-        return prompt
-    tags = ", ".join(f"<Video {i}>" for i in range(1, n_videos + 1))
-    has_tags = any(
-        re.search(rf"<\s*video\s+{i}\s*>", prompt, flags=re.IGNORECASE)
-        for i in range(1, n_videos + 1)
-    )
-    pics = ", ".join(f"<Picture {i}>" for i in range(1, n_images + 1)) or "the reference picture"
-    if role == "face_swap":
-        lock = (
-            f"Source timeline lock: preserve {tags} from its first frame through its last frame. "
-            f"Change only the selected person's facial identity to the face in {pics}. "
-            f"{pics} supplies facial identity only. All composition, appearance outside the face "
-            f"and motion come from {tags}. "
-            "Track that same source person through every angle and cut. "
-            "Match the source head pose, expression, mouth movement and lip timing. "
-            "Preserve the source hairstyle, hairline, body, clothing and objects covering the face. "
-            "Preserve every other person's identity and actions. "
-            "Preserve the source background and its full motion, camera path, framing, shot cuts "
-            "and timing. Preserve the source audio and its synchronization. "
-            "Match the replacement face to each source frame's lighting and shadows. "
-            "The selected face is the sole edited region."
-        )
-        target = " ".join(str(face_target or "").split())
-        if target:
-            lock += f" Face lock: change only the {target}. Leave every other face unchanged."
-        if "Source timeline lock:" in prompt:
-            return prompt
-        return (
-            f"{lock}\n\n{prompt}" if prompt else
-            f"{lock}\n\nApply the face identity in {pics} to the main person, matching "
-            "the source head pose, expressions, mouth shapes and lip timing."
-        ).strip()
-    if role == "swap":
-        target = " ".join(str(face_target or "").split())
-        lock = ""
-        if target and "Character lock:" not in prompt:
-            lock = (
-                f"Character lock: change only the {target}. "
-                "Leave every other person and object unchanged.\n\n"
-            )
-        if has_tags:
-            return f"{lock}{prompt}".strip()
-        return (
-            f"{lock}{tags} {'is the source video' if n_videos == 1 else 'are the source videos'} to edit. "
-            "Keep its scene, background, camera movement, framing, timing, lighting and every "
-            "other person and object unchanged. Replace only the subject named below with the "
-            f"subject shown in {pics}, matching its appearance exactly while keeping the original "
-            "motion, pose, scale and contact with the scene.\n\n"
-            f"{prompt}"
-        ).strip()
-    if has_tags:
-        return prompt
-    return (
-        f"{tags} {'is' if n_videos == 1 else 'are'} motion, timing, choreography, "
-        "and camera reference only. Keep their action and framing, but transform "
-        "the subjects, appearance, style, and scene exactly as the prompt and "
-        "<Picture N> references request; do not simply reproduce the source video.\n\n"
-        f"{prompt}"
-    ).strip()
-
-
 class ComfyClient:
     def __init__(self, base_url: str = "http://127.0.0.1:8188"):
         u = (base_url or "").strip() or "http://127.0.0.1:8188"
@@ -826,7 +755,6 @@ def build_ref2va_prompt(
     *,
     text: str,
     ref_image_names: Optional[list[str]] = None,
-    ref_video_names: Optional[list[str]] = None,
     ref_audio_names: Optional[list[str]] = None,
     width: int = 1344,
     height: int = 768,
@@ -839,27 +767,19 @@ def build_ref2va_prompt(
     models: Optional[dict] = None,
     filename_prefix: str = "video/H3_Studio_Ref",
     silent_audio: bool = False,
-    include_video_audio: bool = True,
     lora_name: Optional[str] = None,
     lora_strength: float = 0.75,
     sage_attention: Optional[str] = "auto",
     post_pass: str = "",
     fast_preview_tae: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Build Ref2VA graph (MiniMaxH3ReferenceToVideo + Ref2VA UNET).
-
-    Videos: LoadVideo → GetVideoComponents → IMAGE (+ optional AUDIO) into
-    ref_videos / ref_video_audios (Comfy object_info: ref_video is IMAGE).
-    """
+    """Build Ref2VA graph (MiniMaxH3ReferenceToVideo + Ref2VA UNET)."""
     ref_image_names = list(ref_image_names or [])
-    ref_video_names = list(ref_video_names or [])
     ref_audio_names = list(ref_audio_names or [])
-    if not ref_image_names and not ref_video_names and not ref_audio_names:
-        raise ValueError("Ref2VA needs at least 1 reference image or video")
+    if not ref_image_names and not ref_audio_names:
+        raise ValueError("Ref2VA needs at least 1 reference image or audio")
     if len(ref_image_names) > 9:
         raise ValueError("At most 9 reference images")
-    if len(ref_video_names) > 3:
-        raise ValueError("At most 3 reference videos")
     if len(ref_audio_names) > 3:
         raise ValueError("At most 3 reference audio files")
     size_mode = "max" if str(ref_image_size).lower() == "max" else "match"
@@ -950,25 +870,6 @@ def build_ref2va_prompt(
             "inputs": {"image": name},
         }
         g["104"]["inputs"][f"ref_images.ref_image_{i}"] = [nid, 0]
-
-    # Video refs: LoadVideo (file in Comfy input/) → frames + embedded audio
-    for i, vname in enumerate(ref_video_names):
-        load_id = str(300 + i * 2)
-        split_id = str(301 + i * 2)
-        g[load_id] = {
-            "class_type": "LoadVideo",
-            "inputs": {"file": vname},
-        }
-        g[split_id] = {
-            "class_type": "GetVideoComponents",
-            "inputs": {"video": [load_id, 0]},
-        }
-        g["104"]["inputs"][f"ref_videos.ref_video_{i}"] = [split_id, 0]
-        if include_video_audio:
-            g["104"]["inputs"][f"ref_video_audios.ref_video_audio_{i}"] = [
-                split_id,
-                1,
-            ]
 
     for i, aname in enumerate(ref_audio_names):
         nid = str(400 + i)

@@ -19,7 +19,7 @@ function helpers() {
 }
 
 const appSource = fs.readFileSync("studio/static/app.js", "utf8");
-const viewStart = appSource.indexOf("  // Motion player view.");
+const viewStart = appSource.indexOf("  // Player view:");
 const viewEnd = appSource.indexOf("  function bindMotionView()", viewStart);
 
 function classList(initial = []) {
@@ -127,16 +127,15 @@ test("presets offer the requested cells and loop rules", () => {
 
 test("the Game tab reuses Workspace / Result with its own Ready mark", () => {
   const sprite = { id: "g", lane: "game", status: "done", output: { url: "/clip/g" } };
-  const motion = { id: "m", lane: "motion", status: "running", progress: 40 };
-  const { context, state, els } = viewHarness("ws-game", [sprite, motion]);
+  const other = { id: "s", lane: "scene", status: "running", progress: 40 };
+  const { context, state, els } = viewHarness("ws-game", [sprite, other]);
   context.noteMotionResults({ g: "running" });
   assert.equal(state.gameResultUnseen, true);
-  assert.equal(state.motionResultUnseen, false, "a sprite clip does not light the Motion badge");
   context.syncMotionResultBadge();
   assert.equal(els["motion-view-result"].dataset.state, "ready");
   context.setMotionView("result");
   assert.equal(state.gameResultUnseen, false);
-  assert.equal(context.motionResultStatus(state.jobs).state, "idle", "Motion jobs do not count in the Game lane");
+  assert.equal(context.motionResultStatus(state.jobs).state, "idle", "Scene jobs do not count in the Game lane");
   context.showMotionResult();
   assert.equal(state.motionView, "result");
   assert.equal(els["mv-result-empty-body"].textContent, "game.resultEmptyBody");
@@ -158,14 +157,12 @@ test("the Game tab, panel, stage and results exist for every element the module 
   assert.match(html, /data-i18n="game\.identityNote"/, "identity preservation is described as not guaranteed");
 });
 
-test("Motion controls stay out of the Game tab and the sprite preview stays pixel sharp", () => {
+test("Sprite controls stay out of the Game tab and the sprite preview stays pixel sharp", () => {
   const css = fs.readFileSync("studio/static/app.css", "utf8");
   assert.match(css, /body\.ws-game \.zone-prompt > :not\(#game-results\),/);
-  assert.match(css, /body:not\(\.ws-game\) #game-results,/);
-  assert.match(css, /body\.ws-game\.mv-result \.mb-stage,\s*body\.ws-motion\.mv-result \.mb-stage \{/);
+  assert.match(css, /body:not\(\.ws-game\) #game-results\s*\{/);
+  assert.match(css, /body\.ws-game\.mv-result \.mb-stage \{/);
   assert.match(css, /\.gs-view canvas,\s*\.gs-view img \{[^}]*image-rendering: pixelated;/);
-  const robot = fs.readFileSync("studio/static/motion-robot.js", "utf8");
-  assert.match(robot, /classList\.contains\("ws-motion"\)/, "robot stage only mounts in Motion");
   assert.match(appSource, /\$\("panel-workspace-scene"\)\?\.classList\.toggle\("hidden", next === "director" \|\| next === "game"\);/);
   assert.match(appSource, /const PROD_LANES = \[[^\]]*"game"/);
 });

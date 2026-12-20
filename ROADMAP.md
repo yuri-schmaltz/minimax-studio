@@ -14,7 +14,6 @@ User-approved direction (24 November 2026): distribute H3 Studio as a standalone
 
 1. **Continuum reliability.** Verify recovery from the last confirmed segment, regeneration from a selected segment, and face, framing and audio continuity on a long project.
 2. **Director and storyboard.** Show chapter frames side by side, generate only approved shots, choose takes for continuation, and add pose, motion and costume reference cards.
-3. **Motion target selection.** Select a face or object in the source clip, preview tracking, and allow reselection after cuts.
 
 ### Medium
 
@@ -48,10 +47,9 @@ User-approved direction (24 November 2026): distribute H3 Studio as a standalone
 
 1. **Camera technique library.** Show previews from H3 renders and editable prompts. Apply a technique to Scene or one Continuum card. Give Director the same catalog and save reusable camera, lens, lighting and color settings.
 2. **Director storyboard.** Extend existing still approvals with a chapter overview. Review starting frames side by side and reuse approved H3-Image or Studio stills.
-3. **Motion target selection.** Mark a face or object on a frame, preview its tracked mask and allow reselection after cuts. Composite the edited region over the source footage and verify surrounding faces, timing and background.
-4. **Gallery edits.** Covered by the low-priority editing workspace. Include trim, reframing and color match in its scope review.
-5. **Continuum review.** Show what each card inherits. Compare takes with the same inputs and one chosen setting changed. Extend the existing reference card workflow across workspaces.
-6. **Built-in local Director and Rewrite.** Planned; implementation deferred. Use one shared assistant that receives the active workspace, scene and character continuity, selected references, installed models/LoRAs, and available Studio capabilities. Connect validated application actions for settings, references, Continuum planning and production. Rewrite should plan camera, visible action and dialogue timing, then check the result against the user's intent and render constraints. Manage the local runtime and model from Studio without requiring a separately opened LLM app. Evaluate quantized Qwen3.5-4B against 9B on the same Studio scenes before choosing a default. Finish planning and unload the LLM before video generation; concurrent LLM inference during rendering and a CPU fallback are outside the initial scope.
+3. **Gallery edits.** Covered by the low-priority editing workspace. Include trim, reframing and color match in its scope review.
+4. **Continuum review.** Show what each card inherits. Compare takes with the same inputs and one chosen setting changed. Extend the existing reference card workflow across workspaces.
+5. **Built-in local Director and Rewrite.** Planned; implementation deferred. Use one shared assistant that receives the active workspace, scene and character continuity, selected references, installed models/LoRAs, and available Studio capabilities. Connect validated application actions for settings, references, Continuum planning and production. Rewrite should plan camera, visible action and dialogue timing, then check the result against the user's intent and render constraints. Manage the local runtime and model from Studio without requiring a separately opened LLM app. Evaluate quantized Qwen3.5-4B against 9B on the same Studio scenes before choosing a default. Finish planning and unload the LLM before video generation; concurrent LLM inference during rendering and a CPU fallback are outside the initial scope.
 
 
 ## Next up

@@ -118,7 +118,7 @@ TOOLS: list[dict[str, Any]] = [
                 "quality": {"type": "string", "enum": ["352", "480", "608", "736", "768", "1088"], "default": "736"},
                 "steps": {"type": "integer", "minimum": 1, "maximum": 60, "default": 20},
                 "seed": {"type": "integer", "default": -1, "description": "-1 picks a random seed."},
-                "mode": {"type": "string", "enum": ["t2v", "ref", "face", "v2v"], "default": "t2v"},
+                "mode": {"type": "string", "enum": ["t2v", "ref", "face"], "default": "t2v"},
             },
             ["prompt"],
         ),
@@ -129,7 +129,7 @@ TOOLS: list[dict[str, Any]] = [
         _object(
             {
                 "goal": {"type": "string", "enum": ["draft", "balanced", "quality"], "default": "balanced"},
-                "mode": {"type": "string", "enum": ["t2v", "i2v", "ref", "face", "v2v", "continue"], "default": "t2v"},
+                "mode": {"type": "string", "enum": ["t2v", "i2v", "ref", "face", "continue"], "default": "t2v"},
                 "duration": {"type": "integer", "minimum": 2, "maximum": 15},
                 "quality": {"type": "integer", "minimum": 352, "maximum": 1088},
             }
@@ -248,14 +248,14 @@ def _call_tool(client: StudioClient, name: str, args: dict[str, Any]) -> Any:
             "quality": _optional_choice(args, "quality", ("352", "480", "608", "736", "768", "1088"), "736"),
             "steps": _optional_int(args, "steps", 1, 60) or 20,
             "seed": args.get("seed", -1) if isinstance(args.get("seed", -1), int) else -1,
-            "mode": _optional_choice(args, "mode", ("t2v", "ref", "face", "v2v"), "t2v"),
+            "mode": _optional_choice(args, "mode", ("t2v", "ref", "face"), "t2v"),
         }
         return client.request("POST", "/api/generate", body)
 
     if name == "h3_autotune":
         body = {
             "goal": _optional_choice(args, "goal", ("draft", "balanced", "quality"), "balanced"),
-            "mode": _optional_choice(args, "mode", ("t2v", "i2v", "ref", "face", "v2v", "continue"), "t2v"),
+            "mode": _optional_choice(args, "mode", ("t2v", "i2v", "ref", "face", "continue"), "t2v"),
         }
         duration = _optional_int(args, "duration", 2, 15)
         quality = _optional_int(args, "quality", 352, 1088)

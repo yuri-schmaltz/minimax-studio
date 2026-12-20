@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from urllib.parse import unquote
 
-FOLDERS = ('ref_audio', 'ref_videos', 'music_stems', 'music_lyrics', 'music_projects/files', 'refs')
+FOLDERS = ('ref_audio', 'music_stems', 'music_lyrics', 'music_projects/files', 'refs')
 
 
 def tokens(value):
@@ -36,14 +36,14 @@ def collect(data_dir, *, removed=None, sweep=False, dry_run=False, min_age=3600,
     errors = []
     # Include archived request/metadata references too. Cache-owned records do
     # not make their own generated payloads permanent.
-    cache_roots = [data / name for name in ('music_stems', 'music_lyrics', 'ref_audio', 'ref_videos')]
+    cache_roots = [data / name for name in ('music_stems', 'music_lyrics', 'ref_audio')]
     for path in data.rglob('*.json'):
         if any(root in path.parents for root in cache_roots):
             continue
         try:
             protected.update(tokens(json.loads(path.read_text(encoding='utf-8-sig'))))
         except (ValueError, OSError):
-            if path.parent == data or any(part in ('films', 'music_projects', 'face_locks') for part in path.relative_to(data).parts):
+            if path.parent == data or any(part in ('films', 'music_projects') for part in path.relative_to(data).parts):
                 errors.append(str(path))
     if errors:
         return {'files': 0, 'bytes': 0, 'errors': errors, 'retained': 'unreadable records'}

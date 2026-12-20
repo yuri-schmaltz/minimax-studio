@@ -72,34 +72,6 @@
     "auto_continuation_strength": 0.5
   },
   {
-    "id": "face-swap",
-    "label": "FaceSwap REF2VA",
-    "file": "SS_FaceSwap_MiniMax_H3_REF2VA.safetensors",
-    "aliases": [
-      "SS_FaceSwap_MiniMax_H3_REF2VA.safetensors"
-    ],
-    "category": "other",
-    "graphs": [
-      "ref2va"
-    ],
-    "strength": 1.0,
-    "trigger": "Faceswap",
-    "url": "https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA/resolve/main/SS_FaceSwap_MiniMax_H3_REF2VA.safetensors",
-    "sha256": "1e032cf519cc143f434e67516d8ad0aacf4c6e146315b2dcc3b1c2800470326d",
-    "expected_bytes": 65623904,
-    "source": "https://huggingface.co/UntMods/FaceSwap_MiniMaxH3_REF2VA",
-    "preset": false,
-    "steps": null,
-    "sampler": null,
-    "scheduler": null,
-    "hint": "Creator guidance; compatibility and quality require local testing",
-    "size_hint": "10.4 MB",
-    "required_inputs": [
-      "video",
-      "image"
-    ]
-  },
-  {
     "id": "focus-slider",
     "label": "Focus Slider",
     "file": "MMH3-FocusSlider-V1.safetensors",
@@ -142,56 +114,6 @@
     "scheduler": null,
     "hint": "Creator guidance; compatibility and quality require local testing",
     "size_hint": "5.4 MB"
-  },
-  {
-    "id": "character-swap",
-    "label": "Character Swap V1 (experimental)",
-    "file": "h3_character_swap_pro4500_1000.safetensors",
-    "category": "other",
-    "graphs": [
-      "ref2va"
-    ],
-    "strength": 1.0,
-    "trigger": "",
-    "url": "https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA/resolve/main/h3_character_swap_pro4500_1000.safetensors",
-    "sha256": "4b2a3f420ae804c0aa3422761ff84dbd1bf52eef6900ffab6d2e66df63cb4e79",
-    "expected_bytes": 155110320,
-    "source": "https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA",
-    "preset": false,
-    "steps": null,
-    "sampler": null,
-    "scheduler": null,
-    "hint": "Creator guidance; compatibility and quality require local testing",
-    "size_hint": "147.9 MB",
-    "required_inputs": [
-      "video",
-      "image"
-    ]
-  },
-  {
-    "id": "character-swap-v15",
-    "label": "Character Swap V1.5 (experimental)",
-    "file": "h3_character_swap_v1.5.safetensors",
-    "category": "other",
-    "graphs": [
-      "ref2va"
-    ],
-    "strength": 1.0,
-    "trigger": "",
-    "url": "https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA/resolve/96ea3407b230b6f7df71c58c70e31df96bd7e533/h3_character_swap_v1.5.safetensors",
-    "sha256": "8f2c3c3eba161df8d0c6099598b4730f641f5ce01e04cd16d2427cff8a35218f",
-    "expected_bytes": 155110792,
-    "source": "https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA",
-    "preset": false,
-    "steps": null,
-    "sampler": null,
-    "scheduler": null,
-    "hint": "Akatz V1.5 · strength 1.0 · selected subject identity, hair and wardrobe; compare against V1 on your source clip",
-    "size_hint": "147.9 MB",
-    "required_inputs": [
-      "video",
-      "image"
-    ]
   },
   {
     "id": "cinematic-official-v1",

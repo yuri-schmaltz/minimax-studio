@@ -47,8 +47,7 @@ window.createLoraGuidanceEditor = function (catalog, toast) {
     ['Görsel stil ve detay', 'Visual style and detail', 'Videonun estetiğini, dokusunu ve ayrıntılarını yönlendirir. Hızlandırmadan farklı olarak görüntünün tarzını etkiler.', 'Influence aesthetics, textures and detail. These affect visual style rather than accelerating generation.'],
     ['Hareket ve aksiyon', 'Motion and action', 'Belirli hareket ve aksiyonların oluşmasını destekler. İstenen hareketi promptta da tarif etmek gerekir.', 'Support particular movements and actions. Describe the desired action in the prompt as well.'],
     ['Mimik ve konuşma', 'Expression and speech', 'Yüz ifadeleri ve konuşma benzeri hareketleri destekler. Yüklenen sese birebir dudak senkronu sağladığı anlamına gelmez.', 'Support facial expressions and speech-like motion. This does not imply exact lip synchronization to uploaded audio.'],
-    ['Kamera hareketleri', 'Camera movement', 'Kamera kaydırma, yaklaşma veya benzeri çekim hareketlerini yönlendirmeye yardımcı olur. Sonuç seçilen LoRA’ya ve prompta bağlıdır.', 'Help guide camera motion such as pans or push-ins. Results depend on the selected LoRA and prompt.'],
-    ['Yüz ve karakter değiştirme', 'Face and character replacement', 'Uyumlu iş akışlarında yüz veya karakter görünümünü değiştirmeye yardımcı olur. Gerekli referansları ilgili üretim modunda hazırlamak gerekir.', 'Help change face or character appearance in compatible workflows. Prepare the required references in the relevant generation mode.']
+    ['Kamera hareketleri', 'Camera movement', 'Kamera kaydırma, yaklaşma veya benzeri çekim hareketlerini yönlendirmeye yardımcı olur. Sonuç seçilen LoRA’ya ve prompta bağlıdır.', 'Help guide camera motion such as pans or push-ins. Results depend on the selected LoRA and prompt.']
   ];
   const en = () => window.h3Lang?.() !== 'tr';
   const label = (tr, english) => en() ? english : tr;

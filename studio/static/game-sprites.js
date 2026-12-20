@@ -117,7 +117,7 @@
   const RENDER_PRESETS = ["fast", "balanced", "quality"];
 
   const present = () => document.body.classList.contains("ws-game");
-  const workspaceShown = () => present() && (window.h3MotionView?.() || "workspace") === "workspace";
+  const workspaceShown = () => present();
 
   function loadSettings() {
     try {
@@ -918,7 +918,6 @@
     $("gs-pivot")?.addEventListener("click", () => { live.pivot = !live.pivot; syncStage(); });
     document.addEventListener("h3-jobs", (e) => onJobs(e.detail?.jobs));
     document.addEventListener("h3-workspace", syncStage);
-    document.addEventListener("h3-motion-view", syncStage);
     document.addEventListener("h3-lang", () => { renderAnims(); renderBackdrop(); renderSettings(); syncGenerate(); renderSets(); renderJobsList(); renderResult(); syncStage(); });
     window.addEventListener("resize", () => { if (present()) draw(); });
   }

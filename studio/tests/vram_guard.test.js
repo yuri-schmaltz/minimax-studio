@@ -47,12 +47,6 @@ test("split is only offered when Continuum is available and not already on", () 
   assert.ok(!plan(req("1088", 10, { canSplit: true, continuum: true }), sizeOf, 16).options.some((o) => o.kind === "split"));
 });
 
-test("motion transfer parts are fixed at 5 s, so only resolution can change", () => {
-  const result = plan(req("1088", 15, { motion: true, canSplit: true }), sizeOf, 16);
-  assert.deepStrictEqual(result.options, [{ kind: "lower", quality: "768" }]);
-  assert.strictEqual(plan(req("768", 15, { motion: true }), sizeOf, 16), null);
-});
-
 test("a larger card scales the budget", () => {
   assert.strictEqual(plan(req("1088", 10), sizeOf, 32), null);
 });

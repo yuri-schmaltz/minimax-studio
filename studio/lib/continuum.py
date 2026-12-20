@@ -180,12 +180,6 @@ def build(job):
     if job.get('continuum_driving_audio'):
         graph['c_driving_audio'] = dict(class_type='LoadAudio', inputs={'audio': job['continuum_driving_audio']})
         inputs.update(driving_audio=['c_driving_audio', 0], audio_vae=['24', 0], audio_continuity=True)
-    if job.get('continuum_ref_video'):
-        # Follow Timeline gives each chunk its own interval of this 24 fps source.
-        graph['c_video_in']=dict(class_type='LoadVideo',inputs={'file':job['continuum_ref_video']})
-        graph['c_video_frames']=dict(class_type='GetVideoComponents',inputs={'video':['c_video_in',0]})
-        inputs.update(reference_video_1=['c_video_frames',0], video_reference_mode='Follow Timeline',
-                      video_reference_size='Match Output')
     refs=job.get('ref_images') or []
     if refs:
         assignments=job.get('continuum_ref_assignments')

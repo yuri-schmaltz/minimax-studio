@@ -52,7 +52,7 @@ class ProjectMediaCleanupTests(unittest.TestCase):
     def test_collection_only_considers_deleted_projects_assets(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            folder = root / 'ref_videos'
+            folder = root / 'refs'
             folder.mkdir()
             (folder / 'owned.mp4').write_bytes(b'owned')
             (folder / 'other.mp4').write_bytes(b'other')

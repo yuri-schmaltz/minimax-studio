@@ -6,7 +6,6 @@
   const QUALITIES = ["1088", "768", "736", "608", "480", "352"];
   const REF_IMAGE_SECONDS = 0.1;
   const CONTINUUM_CONTEXT_SECONDS = 22 / 24;
-  const MOTION_PART_SECONDS = 5;
 
   function budget(vramGb) {
     return vramGb > 0 ? BUDGET_PER_16GB * (vramGb / 16) : 0;
@@ -16,7 +15,6 @@
   function load(req, seconds) {
     const images = (req.refImages || 0) * REF_IMAGE_SECONDS;
     const context = req.continuum ? CONTINUUM_CONTEXT_SECONDS : 0;
-    if (req.motion) return MOTION_PART_SECONDS * 2 + images + context;
     return seconds + images + context;
   }
 
@@ -24,20 +22,18 @@
     return size[0] * size[1] * load(req, seconds);
   }
 
-  // req: { quality, duration, motion, continuum, refImages, canSplit }; sizeOf(quality) -> [w, h].
+  // req: { quality, duration, continuum, refImages, canSplit }; sizeOf(quality) -> [w, h].
   function plan(req, sizeOf, vramGb) {
     const limit = budget(vramGb);
     const need = cost(req, sizeOf(req.quality), req.duration);
     if (!limit || need <= limit) return null;
     const out = { ratio: need / limit, options: [] };
-    if (!req.motion) {
-      const shorter = DURATIONS.filter((d) => d < req.duration && cost(req, sizeOf(req.quality), d) <= limit).pop();
-      if (shorter) out.options.push({ kind: "shorter", duration: shorter });
-    }
+    const shorter = DURATIONS.filter((d) => d < req.duration && cost(req, sizeOf(req.quality), d) <= limit).pop();
+    if (shorter) out.options.push({ kind: "shorter", duration: shorter });
     const lower = QUALITIES.slice(QUALITIES.indexOf(String(req.quality)) + 1)
       .find((q) => cost(req, sizeOf(q), req.duration) <= limit);
     if (lower) out.options.push({ kind: "lower", quality: lower });
-    if (req.canSplit && !req.motion && !req.continuum) {
+    if (req.canSplit && !req.continuum) {
       const split = { ...req, continuum: true };
       const chunk = DURATIONS.filter((d) => d >= 4 && d < req.duration && cost(split, sizeOf(req.quality), d) <= limit).pop();
       if (chunk) out.options.push({ kind: "split", duration: chunk, chunks: Math.ceil(req.duration / chunk) });

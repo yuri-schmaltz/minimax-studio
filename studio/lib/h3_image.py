@@ -88,16 +88,6 @@ def build_storyboard_frame(*, prompt: str, negative: str = "", ref_images: list[
     return graph
 
 
-def build_sketch_edit(*, prompt: str, negative: str = "", reference: str, aspect: str, steps: int = STEPS,
-                      seed: int, prefix: str = "H3_Studio_Sketch", clip_name: str = TEXT_ENCODERS[0]) -> dict:
-    """Drawing as Picture 1 on a fresh latent, so the strokes never show through."""
-    graph = build_graph(prompt=prompt, aspect=aspect, seed=seed, prefix=prefix, clip_name=clip_name)
-    graph["25"] = {"class_type": "LoadImage", "inputs": {"image": reference}}
-    width, height = graph["30"]["inputs"]["width"], graph["30"]["inputs"]["height"]
-    graph["30"] = _conditioning(prompt, width, height, ["25"])
-    return graph
-
-
 def build_reference_views(*, kind, notes, style_line, source_image, steps=STEPS, seed, width, height,
                           clip_name: str = TEXT_ENCODERS[0]) -> dict:
     """One independent image per view, each conditioned on the original; panels are never cropped."""
