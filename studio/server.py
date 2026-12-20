@@ -143,6 +143,8 @@ from lib import asset_references
 from lib import director_identity
 from lib import donors as donor_roll
 from lib import studio_update
+from lib.projects import ProjectStore
+from lib.projects_api import create_router as create_projects_router
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -168,6 +170,8 @@ NOTIFY_SETTINGS_FILE = DATA / "notify_settings.json"
 PRODUCTION_FILE = DATA / "production.json"
 CINEMA_FILE = DATA / "cinema.json"
 STATIC = ROOT / "static"
+PROJECTS = ProjectStore(DATA)
+PROJECTS.migrate()
 
 
 def _slug_clip(text: str, *, max_len: int = 36) -> str:
@@ -818,6 +822,7 @@ from lib.autotune_api import create_router as create_autotune_router
 app.include_router(create_autotune_router())
 from lib.editor_api import create_router as create_editor_router
 app.include_router(create_editor_router(DATA, gallery=lambda: _gallery, comfy_output=COMFY_OUTPUT))
+app.include_router(create_projects_router(PROJECTS))
 _gallery: list[dict] = []
 _sessions: dict[str, dict] = {}
 _queue_task: Optional[asyncio.Task] = None
@@ -841,6 +846,14 @@ def _ensure_dirs():
 
 def _save_jobs():
     """Atomic write — avoid corrupt jobs.json if process dies mid-save."""
+    for job in _jobs:
+        project_id, take_id = job.get("project_id"), job.get("take_id")
+        if project_id and take_id:
+            try:
+                PROJECTS.sync_take_job(project_id, take_id, status=str(job.get("status") or "queued"),
+                                       job_id=str(job.get("id") or ""), output_path=job.get("local_path"))
+            except Exception as exc:
+                slog.warn("project take sync skipped", project_id=project_id, take_id=take_id, err=exc)
     JOBS_FILE.parent.mkdir(parents=True, exist_ok=True)
     tmp = JOBS_FILE.with_suffix(".tmp")
     data = json.dumps(_jobs, indent=2, ensure_ascii=False)
@@ -1367,6 +1380,9 @@ class MusicVideoJobInfo(BaseModel):
 
 
 class GenerateBody(BaseModel):
+    project_id: Optional[str] = Field(None, max_length=64)
+    scene_id: Optional[str] = Field(None, max_length=64)
+    take_id: Optional[str] = Field(None, max_length=64)
     music_video: Optional[MusicVideoJobInfo] = None
     _motion_original_audio: Optional[str] = PrivateAttr(default=None)
     _motion_driving_audio: Optional[str] = PrivateAttr(default=None)
@@ -2878,6 +2894,22 @@ async def asset_reference_preview(body: AssetReferencePreviewBody):
 
 @app.post("/api/generate")
 async def generate(body: GenerateBody):
+    project_take_id = body.take_id
+    if body.project_id:
+        try:
+            PROJECTS.get(body.project_id)
+            if body.scene_id and not PROJECTS.scene_belongs_to(body.project_id, body.scene_id):
+                raise HTTPException(409, "Scene does not belong to project")
+            if project_take_id:
+                take = PROJECTS.get_take(body.project_id, project_take_id)
+                if body.scene_id and take["scene_id"] != body.scene_id:
+                    raise HTTPException(409, "Take does not belong to scene")
+                if not body.scene_id:
+                    body.scene_id = take["scene_id"]
+        except Exception as exc:
+            if isinstance(exc, HTTPException):
+                raise
+            raise HTTPException(404, "Project or take not found") from exc
     if body.duration not in ALLOWED_DURATIONS:
         raise HTTPException(400, f"duration must be one of {ALLOWED_DURATIONS}")
     if str(body.quality) not in QUALITY_SHORT_EDGE:
@@ -3294,8 +3326,15 @@ async def generate(body: GenerateBody):
                     "reference_selection": continuum_data['reference_selection'],
                 }
         mode='continuum'
+    if body.project_id and body.scene_id and not project_take_id:
+        take = PROJECTS.create_take(body.project_id, body.scene_id, prompt=body.prompt,
+                                    metadata={"mode": body.mode, "duration": body.duration, "aspect": body.aspect})
+        project_take_id = take["id"]
     job = {
         "id": str(uuid.uuid4()),
+        "project_id": body.project_id,
+        "scene_id": body.scene_id,
+        "take_id": project_take_id,
         "status": "queued",
         "prompt": prompt_txt,
         "duration": body.duration,

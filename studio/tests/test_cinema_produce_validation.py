@@ -14,6 +14,7 @@ class ProduceValidation(unittest.IsolatedAsyncioTestCase):
         fn.decorator_list = []
         load = Mock(side_effect=RuntimeError('asset preparation reached'))
         scope = {'CinemaProduceBody': object, 'HTTPException': HTTPException,
+                 '_get_cinema_max_shots': lambda: 80,
                  'cinema': SimpleNamespace(normalize_produce_shots=cinema.normalize_produce_shots, load=load)}
         exec(compile(ast.Module(body=[fn], type_ignores=[]), '<produce-validation>', 'exec'), scope)
         return scope['cinema_produce'], load
